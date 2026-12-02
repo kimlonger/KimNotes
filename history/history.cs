@@ -35,10 +35,7 @@ namespace KimNotes
         private int contentHeight = 0;
         private string currentKeyword = "";
         private bool resourcesReleased;
-        private readonly ToolTip syncTips = new ToolTip { AutoPopDelay = 15000 };
-        private readonly Timer statusTimer = new Timer { Interval = 120 };
-        private CloudSync observedCloud;
-        private string displayedUserId;
+        private readonly ToolTip actionTips = new ToolTip { AutoPopDelay = 15000 };
         private System.Threading.CancellationTokenSource indexingCancel;
         private int indexGeneration;
         private bool previewLoading;
@@ -59,7 +56,6 @@ namespace KimNotes
             public Label TimeLabel { get; set; }
             public ActionIconButton OpenButton { get; set; }
             public ActionIconButton DeleteButton { get; set; }
-            public ActionIconButton VersionsButton { get; set; }
             public string FileName { get; set; }
             public string SearchText { get; set; }
             public int CardHeight { get; set; }
@@ -67,7 +63,6 @@ namespace KimNotes
             public NoteTheme Theme { get; set; }
             public HistoryFile File { get; set; }
             public string DisplayTitle { get; set; }
-            public string Status { get; set; }
             public string HighlightedKeyword { get; set; }
             public Font PreviewFont { get; set; }
             public Font DateFont { get; set; }
@@ -177,9 +172,6 @@ namespace KimNotes
 
             refreshTimer.Tick += (s, e) => { refreshTimer.Stop(); RefreshCardList(); };
             Storage.NotesChanged += QueueRefresh;
-            displayedUserId = CloudStore.UserId;
-            statusTimer.Tick += (s, e) => { statusTimer.Stop(); RefreshSyncLabels(); };
-            ObserveCloud();
             Activated += (s, e) => QueueRefresh();
             FormClosed += (s, e) => ReleaseResources();
         }
@@ -188,14 +180,10 @@ namespace KimNotes
         {
             if (resourcesReleased) return;
             resourcesReleased = true;
-            CloseVersions();
             Storage.NotesChanged -= QueueRefresh;
-            if (observedCloud != null) observedCloud.Changed -= CloudChanged;
             indexingCancel?.Cancel();
             indexGeneration++;
-            statusTimer.Stop();
-            statusTimer.Dispose();
-            syncTips.Dispose();
+            actionTips.Dispose();
             refreshTimer.Stop();
             searchDebounceTimer.Stop();
             refreshTimer.Dispose();
@@ -206,7 +194,6 @@ namespace KimNotes
         {
             if (IsDisposed || !IsHandleCreated || resourcesReleased) return;
             if (InvokeRequired) { PostToUi(QueueRefresh); return; }
-            ObserveCloud();
             refreshTimer.Stop();
             refreshTimer.Start();
         }
@@ -310,7 +297,6 @@ namespace KimNotes
 
             int panelTop = searchBox.Bottom + Dpi(12);
             panel1.SetBounds(left, panelTop, availW, Math.Max(0, this.ClientSize.Height - ring - Dpi(12) - panelTop));
-            versionsPanel?.SetBounds(left, top, availW, Math.Max(0, this.ClientSize.Height - ring - Dpi(12) - top));
 
             RelayoutCards();
         }
@@ -362,54 +348,6 @@ namespace KimNotes
             RelayoutCards();
         }
 
-        private void ObserveCloud()
-        {
-            if (observedCloud == CloudSync.Current) return;
-            if (observedCloud != null) observedCloud.Changed -= CloudChanged;
-            observedCloud = CloudSync.Current;
-            if (observedCloud != null) observedCloud.Changed += CloudChanged;
-        }
-
-        private void CloudChanged()
-        {
-            if (resourcesReleased || IsDisposed || !IsHandleCreated) return;
-            if (InvokeRequired) { PostToUi(CloudChanged); return; }
-            if (displayedUserId != CloudStore.UserId)
-            {
-                // Never leave the previous account's previews visible during a reload.
-                displayedUserId = CloudStore.UserId;
-                indexingCancel?.Cancel(); indexGeneration++; previewLoading = false;
-                foreach (var item in allCards) item.Card?.Dispose();
-                allCards.Clear(); scrollOffset = 0; contentHeight = 0;
-                selectedFileName = null;
-                CloseVersions();
-                QueueRefresh();
-            }
-            statusTimer.Stop(); statusTimer.Start();
-        }
-
-        private void RefreshSyncLabels()
-        {
-            foreach (var item in allCards)
-            {
-                if (item.Card == null || !item.Card.Visible) continue;
-                var state = observedCloud?.NoteStatus(item.FileName);
-                item.Status = state;
-                string text = item.File.Modified.ToString("yyyy-MM-dd") + (state == null ? "" : " · " + state);
-                if (item.TimeLabel.Text != text) item.TimeLabel.Text = text;
-                item.TimeLabel.ForeColor = state == "同步失败" || state == "需重新登录" ? Color.FromArgb(169, 79, 55) : mutedColor;
-                string detail = observedCloud?.NoteError(item.FileName) ?? state;
-                string source = observedCloud?.NoteSourceDevice(item.FileName);
-                if (source != null)
-                {
-                    string noteOrigin = "来源设备：" + source;
-                    detail = string.IsNullOrEmpty(detail) ? noteOrigin : detail + Environment.NewLine + noteOrigin;
-                }
-                syncTips.SetToolTip(item.TimeLabel, detail);
-                item.TimeLabel.AccessibleDescription = detail;
-            }
-        }
-
         private void PostToUi(Action action)
         {
             try
@@ -422,11 +360,9 @@ namespace KimNotes
 
         private void LoadHistoryItems()
         {
-            ObserveCloud();
             if (previewLoading) { refreshAfterIndexing = true; return; }
             previewLoading = true; refreshAfterIndexing = false;
             int generation = ++indexGeneration;
-            string owner = CloudStore.UserId;
             indexingCancel?.Dispose();
             var cancel = indexingCancel = new System.Threading.CancellationTokenSource();
             var worker = new System.Threading.Thread(() =>
@@ -454,7 +390,7 @@ namespace KimNotes
                     }
                     var files = snapshots.OrderByDescending(file => file.Modified).ToArray();
                     if (cancel.IsCancellationRequested) return;
-                    PostToUi(() => { if (generation == indexGeneration && owner == CloudStore.UserId) ApplyFileSnapshot(files); });
+                    PostToUi(() => { if (generation == indexGeneration) ApplyFileSnapshot(files); });
                     using (var reader = new RichTextBox())
                     {
                         var completed = new List<KeyValuePair<HistoryFile, NoteIndex.Entry>>();
@@ -466,7 +402,7 @@ namespace KimNotes
                             var batch = completed.ToArray(); completed.Clear(); lastPublish = DateTime.UtcNow;
                             PostToUi(() =>
                             {
-                                if (generation != indexGeneration || owner != CloudStore.UserId) return;
+                                if (generation != indexGeneration) return;
                                 foreach (var result in batch) ApplyPreview(result.Key, result.Value);
                                 UpdateSearchFilter(false);
                             });
@@ -518,7 +454,6 @@ namespace KimNotes
             var next = new List<HistoryCardMeta>();
             foreach (var file in files)
             {
-                if (!CloudStore.CanShow(file.Path)) continue;
                 HistoryCardMeta item;
                 if (!previous.TryGetValue(file.Name, out item)) item = new HistoryCardMeta { FileName = file.Name, IsFilteredIn = true };
                 else previous.Remove(file.Name);
@@ -541,7 +476,7 @@ namespace KimNotes
         private void ApplyPreview(HistoryFile file, NoteIndex.Entry preview)
         {
             var item = allCards.FirstOrDefault(card => card.FileName == file.Name);
-            if (item == null || item.File.Modified != file.Modified || item.File.Length != file.Length || !CloudStore.CanShow(file.Path)) return;
+            if (item == null || item.File.Modified != file.Modified || item.File.Length != file.Length) return;
             item.File.Preview = preview;
             SetPreviewContent(item);
         }
@@ -549,16 +484,17 @@ namespace KimNotes
         private void SetPreviewContent(HistoryCardMeta item)
         {
             var preview = item.File.Preview;
-            item.DisplayTitle = preview == null ? "正在加载…" : observedCloud?.DisplayTitle(item.FileName, preview.Title) ?? preview.Title;
+            item.DisplayTitle = preview == null ? "正在加载…" : preview.Title;
             string content = item.DisplayTitle + (string.IsNullOrEmpty(preview?.Summary) ? "" : "\n" + preview.Summary);
             item.SearchText = preview?.SearchText ?? "";
             int lines = 1 + (string.IsNullOrEmpty(preview?.Summary) ? 0 : preview.Summary.Split('\n').Length);
             item.CardHeight = Dpi(CARD_PREVIEW_TOP) + lines * RealLineHeight() + Dpi(CARD_BOTTOM_PADDING);
             if (item.Card == null) return;
+            item.TimeLabel.Text = item.File.Modified.ToString("yyyy-MM-dd");
             item.Card.ApplyTheme(item.Theme);
             item.PreviewBox.BackColor = item.Theme.Body;
-            item.VersionsButton.Theme = item.OpenButton.Theme = item.DeleteButton.Theme = item.Theme;
-            item.VersionsButton.BackColor = item.OpenButton.BackColor = item.DeleteButton.BackColor = item.Theme.Body;
+            item.OpenButton.Theme = item.DeleteButton.Theme = item.Theme;
+            item.OpenButton.BackColor = item.DeleteButton.BackColor = item.Theme.Body;
             if (item.PreviewBox.Text != content)
             {
                 item.PreviewBox.Text = content;
@@ -585,16 +521,11 @@ namespace KimNotes
                 AutoEllipsis = true
             };
             var dateFont = timeLabel.Font;
-            timeLabel.Disposed += (s, e) =>
-            {
-                if (!resourcesReleased) syncTips.SetToolTip(timeLabel, null);
-                dateFont.Dispose();
-            };
+            timeLabel.Disposed += (s, e) => dateFont.Dispose();
             var contentBox = MakeTextBox(item.Theme.Body, RealLineHeight());
             card.Controls.Add(contentBox); card.Controls.Add(timeLabel);
             AttachCardInteraction(card, card, fileName);
             AttachCardInteraction(timeLabel, card, fileName);
-            item.VersionsButton = AddCardAction(card, "clock", "历史版本", () => OpenVersions(item));
             item.OpenButton = AddCardAction(card, "open-note", "打开便签", () => OpenNote(fileName));
             item.DeleteButton = AddCardAction(card, "trash", "删除便签", () =>
             {
@@ -615,9 +546,9 @@ namespace KimNotes
             button.MouseEnter += (s, e) => card.SetHovered(true);
             button.MouseLeave += (s, e) => card.SetHovered(card.ClientRectangle.Contains(card.PointToClient(Cursor.Position)));
             button.MouseWheel += GlobalMouseWheel;
-            button.Disposed += (s, e) => { if (!resourcesReleased) syncTips.SetToolTip(button, null); };
+            button.Disposed += (s, e) => { if (!resourcesReleased) actionTips.SetToolTip(button, null); };
             card.Controls.Add(button);
-            syncTips.SetToolTip(button, label);
+            actionTips.SetToolTip(button, label);
             return button;
         }
 
@@ -743,7 +674,6 @@ namespace KimNotes
                     opened.DiscardAndClose();
                 foreach (var suffix in new[] { ".bak", ".meta.json", ".meta.json.bak" })
                     if (File.Exists(filePath + suffix)) File.Delete(filePath + suffix);
-                CloudSync.Current?.Deleted(filePath);
                 var index = NoteIndex.Load();
                 index.Remove(filePath);
                 System.Threading.ThreadPool.QueueUserWorkItem(_ => index.Save());
@@ -802,7 +732,6 @@ namespace KimNotes
             contentHeight = Math.Max(0, naturalTop - Dpi(CARD_GAP));
 
             panel1.ResumeLayout();
-            RefreshSyncLabels();
         }
 
         private void LayoutCard(HistoryCardMeta item, int width, int actualTop)
@@ -815,16 +744,14 @@ namespace KimNotes
             int actionTop = headerTop + (headerHeight - actionSize) / 2;
             int deleteLeft = width - padding - actionSize;
             int openLeft = deleteLeft - actionGap - actionSize;
-            int versionsLeft = openLeft - actionGap - actionSize;
-            item.VersionsButton.SetBounds(versionsLeft, actionTop, actionSize, actionSize);
             item.OpenButton.SetBounds(openLeft, actionTop, actionSize, actionSize);
             item.DeleteButton.SetBounds(deleteLeft, actionTop, actionSize, actionSize);
-            item.TimeLabel.SetBounds(padding, headerTop, Math.Max(0, versionsLeft - Dpi(6) - padding), headerHeight);
+            item.TimeLabel.SetBounds(padding, headerTop, Math.Max(0, openLeft - Dpi(6) - padding), headerHeight);
 
             // The viewport clips partially scrolled rows. Tab only to actions it shows in full.
             bool canTab = actionSize > 0 && actualTop + actionTop >= 0
                 && actualTop + actionTop + actionSize <= panel1.ClientSize.Height;
-            item.VersionsButton.TabStop = item.OpenButton.TabStop = item.DeleteButton.TabStop = canTab;
+            item.OpenButton.TabStop = item.DeleteButton.TabStop = canTab;
 
             int previewTop = Dpi(CARD_PREVIEW_TOP);
             item.PreviewBox.SetBounds(padding, previewTop, Math.Max(0, width - padding * 2),

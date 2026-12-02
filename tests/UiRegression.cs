@@ -44,7 +44,6 @@ internal static class UiRegression
         Dialog(root, check);
         List(root, check);
         Tray(root, check);
-        UpdateNoticeToast(check);
     }
 
     static void EmptyNotes(string root, Action<bool, string> check)
@@ -76,10 +75,9 @@ internal static class UiRegression
                     var theme = NoteTheme.All[3];
                     draft.ApplyTheme(theme);
                     draft.GetType().GetField("metadataDirty", Flags).SetValue(draft, true);
-                    draft.GetType().GetField("cloudThemeDirty", Flags).SetValue(draft, true);
                     bool saved = (bool)Call(draft, "SaveCurrentNoteSafe");
                     check(saved && filePath.GetValue(draft, null) == null && draft.TopMost && editor.BackColor == theme.Body
-                        && !Field<bool>(draft, "metadataDirty") && !Field<bool>(draft, "cloudThemeDirty")
+                        && !Field<bool>(draft, "metadataDirty")
                         && !Field<bool>(draft, "hasUnsavedChanges") && !editor.Modified,
                         descriptions[i] + " drafts keep their temporary UI without allocating a note or leaving dirty flags");
                     draft.Close();
@@ -195,13 +193,11 @@ internal static class UiRegression
     static void Taskbar(string root, Action<bool, string> check)
     {
         const string key = "showInTaskbar";
-        const string backgroundKey = "fileTransferBackgroundReceive";
         var config = App.GetType("KimNotes.utils.InitConfig");
         var snapshot = config.GetMethod("Snapshot", Flags);
         var restore = config.GetMethod("Restore", Flags);
         var load = config.GetMethod("InitSettings", Flags);
         var enabled = config.GetProperty("ShowTaskbarIcons", Flags);
-        var backgroundReceive = config.GetProperty("FileTransferBackgroundReceive", Flags);
         var apply = typeof(KimNotes.settings.ConfigForm).GetMethod("SaveAndRestartIfNeeded", Flags);
         int restartRequests = 0;
         Action restart = () => restartRequests++;
@@ -212,21 +208,15 @@ internal static class UiRegression
         {
             check(defaults.TryGetValue(key, out string defaultValue) && defaultValue == bool.TrueString,
                 "new taskbar configurations show normal windows on the taskbar by default");
-            check(defaults.TryGetValue(backgroundKey, out string backgroundDefault) && backgroundDefault == bool.FalseString,
-                "new configurations keep background file reception off by default");
             defaults[key] = "invalid";
-            defaults[backgroundKey] = "invalid";
             restore.Invoke(null, new object[] { defaults });
             check((bool)enabled.GetValue(null, null), "an invalid taskbar setting falls back to showing normal window icons");
-            check(!(bool)backgroundReceive.GetValue(null, null), "an invalid file reception setting falls back to off");
             defaults.Remove(key);
-            defaults.Remove(backgroundKey);
             defaults["pasteShortcutVersion"] = "2";
             defaults["previousImageKey"] = "F3";
             defaults["nextImageKey"] = "F4";
             restore.Invoke(null, new object[] { defaults });
             check((bool)enabled.GetValue(null, null), "an older configuration without the key also shows normal window icons");
-            check(!(bool)backgroundReceive.GetValue(null, null), "an older configuration without an explicit preference leaves background file reception off");
             CheckTaskbarWindowState(root, true, check);
 
             using (var settings = new KimNotes.settings.ConfigForm())
@@ -235,14 +225,13 @@ internal static class UiRegression
                 var startup = Field<CheckBox>(settings, "checkBox1");
                 var incognito = Field<CheckBox>(settings, "checkBox3");
                 var taskbar = Field<CheckBox>(settings, "taskbarCheckBox");
-                var background = Field<CheckBox>(settings, "fileTransferBackgroundCheckBox");
-                var options = new[] { startup, incognito, taskbar, background };
-                check(startup.Checked && !incognito.Checked && taskbar.Checked && !background.Checked
-                    && options.Select(box => box.Text).SequenceEqual(new[] { "开机启动", "无痕模式", "显示任务栏", "文件传输" })
+                var options = new[] { startup, incognito, taskbar };
+                check(startup.Checked && !incognito.Checked && taskbar.Checked
+                    && options.Select(box => box.Text).SequenceEqual(new[] { "开机启动", "无痕模式", "显示任务栏" })
                     && options.All(box => box.Visible && box.AutoCheck && box.TabStop && box.Appearance == Appearance.Normal
-                        && box.Parent == taskbar.Parent && box.Parent.ClientRectangle.Contains(box.Bounds) && box.Left == startup.Left)
-                    && startup.Bottom <= incognito.Top && incognito.Bottom <= taskbar.Top && taskbar.Bottom <= background.Top,
-                    "the general settings fit as a single column of native checkboxes with their defaults");
+                        && box.Parent == taskbar.Parent && box.Parent.ClientRectangle.Contains(box.Bounds))
+                    && startup.Left == taskbar.Left && incognito.Left > startup.Right && startup.Bottom <= taskbar.Top,
+                    "the general settings fit as native checkboxes in two columns with their defaults");
                 var body = Field<Panel>(settings, "bodyPanel");
                 string[] obsoleteHeadings = { "常规", "快捷键", "存储" };
                 check(!body.Controls.OfType<Panel>().SelectMany(panel => panel.Controls.OfType<Label>())
@@ -252,13 +241,7 @@ internal static class UiRegression
                 check(footer.Visible && settings.ClientRectangle.Contains(footer.Bounds)
                     && settings.Height <= Screen.FromControl(settings).WorkingArea.Height && body.AutoScroll,
                     "settings keeps the save footer within the display and its content scrollable");
-                Call(background, "OnClick", EventArgs.Empty);
-                check(background.Checked && !(bool)backgroundReceive.GetValue(null, null),
-                    "changing background file reception does not apply until it is saved");
                 Action saveSettings = () => Call(settings, "SaveData");
-                bool restartedForBackground = (bool)apply.Invoke(null, new object[] { saveSettings, restart });
-                check(!restartedForBackground && restartRequests == 0 && File.ReadAllLines(configFile).Contains(backgroundKey + "=True"),
-                    "saving only background reception also migrates legacy settings without restarting the app");
                 Call(taskbar, "OnClick", EventArgs.Empty);
                 check(!taskbar.Checked && (bool)enabled.GetValue(null, null),
                     "changing the taskbar checkbox does not apply until it is saved");
@@ -269,70 +252,48 @@ internal static class UiRegression
                 var saved = File.ReadAllLines(configFile);
                 check(settings.ShowInTaskbar && saved.Contains(key + "=False"),
                     "save persists the taskbar choice without changing the current settings window");
-                check(saved.Contains(backgroundKey + "=True"), "save persists explicitly enabled background file reception");
                 check(!startup.Checked && incognito.Checked && saved.Contains("checkBox1=False") && saved.Contains("checkBox3=True"),
                     "the native startup and incognito checkboxes save to their existing configuration keys");
             }
 
             load.Invoke(null, null);
             check(!(bool)enabled.GetValue(null, null), "reloading the saved settings retains the tray-only preference");
-            check((bool)backgroundReceive.GetValue(null, null), "reloading the settings retains explicitly enabled background file reception");
             CheckTaskbarWindowState(root, false, check);
             object customSettings = snapshot.Invoke(null, null);
             using (var settings = new KimNotes.settings.ConfigForm())
             {
                 settings.Show(); Application.DoEvents();
                 var taskbar = Field<CheckBox>(settings, "taskbarCheckBox");
-                var background = Field<CheckBox>(settings, "fileTransferBackgroundCheckBox");
-                check(!taskbar.Checked && background.Checked && !Field<CheckBox>(settings, "checkBox1").Checked
+                check(!taskbar.Checked  && !Field<CheckBox>(settings, "checkBox1").Checked
                     && Field<CheckBox>(settings, "checkBox3").Checked,
                     "the native checkboxes reflect their reloaded preferences");
                 Call(taskbar, "OnClick", EventArgs.Empty);
-                Call(background, "OnClick", EventArgs.Empty);
                 Call(settings, "SaveData");
             }
             load.Invoke(null, null);
             check((bool)enabled.GetValue(null, null) && File.ReadAllLines(configFile).Contains(key + "=True"),
                 "turning the taskbar option on again persists the enabled preference");
-            check(!(bool)backgroundReceive.GetValue(null, null) && File.ReadAllLines(configFile).Contains(backgroundKey + "=False"),
-                "turning background file reception off persists the disabled preference");
             CheckTransientTaskbarWindows(check);
             restore.Invoke(null, new[] { customSettings });
             using (var settings = new KimNotes.settings.ConfigForm()) Call(settings, "ResetData");
             load.Invoke(null, null);
             check((bool)enabled.GetValue(null, null), "restoring settings defaults enables the taskbar icons again");
-            check(!(bool)backgroundReceive.GetValue(null, null), "restoring settings defaults turns off background file reception");
-            var setConfig = config.GetMethod("SetConfigValue", Flags);
-            setConfig.Invoke(null, new object[] { backgroundKey, bool.TrueString });
-            using (var settings = new KimNotes.settings.ConfigForm())
-            {
-                Action reset = () => Call(settings, "ResetData");
-                bool restartedForReset = (bool)apply.Invoke(null, new object[] { reset, restart });
-                check(!restartedForReset && restartRequests == 1 && !(bool)backgroundReceive.GetValue(null, null),
-                    "restoring only the background reception preference applies without restarting");
-            }
         }
         finally { restore.Invoke(null, new[] { previous }); }
     }
 
     static void CheckTaskbarWindowState(string root, bool enabled, Action<bool, string> check)
     {
-        var syncType = App.GetType("KimNotes.utils.CloudSync");
-        var existingSync = syncType.GetProperty("Current", Flags).GetValue(null, null);
-        using (var temporarySync = existingSync == null
-            ? (IDisposable)Activator.CreateInstance(syncType, Flags, null, new object[] { null, false }, null) : null)
         using (var memo = new note())
         using (var historyWindow = new history(root))
         using (var settings = new KimNotes.settings.ConfigForm())
         using (var todos = new TodoListForm())
-        using (var account = (Form)Activator.CreateInstance(App.GetType("KimNotes.settings.AccountForm"), Flags, null,
-            new object[] { existingSync ?? temporarySync, null }, null))
         {
-            var windows = new Form[] { memo, historyWindow, settings, todos, account };
+            var windows = new Form[] { memo, historyWindow, settings, todos };
             bool initial = windows.All(window => window.ShowInTaskbar == enabled);
             memo.Show(); Application.DoEvents();
             check(initial && memo.Visible && windows.All(window => HasTaskbarWindowStyle(window) == enabled),
-                "a note remains visible and the five normal windows apply the native taskbar preference on creation (enabled " + enabled + ")");
+                "a note remains visible and the four normal windows apply the native taskbar preference on creation (enabled " + enabled + ")");
         }
     }
 
@@ -356,59 +317,15 @@ internal static class UiRegression
         }
     }
 
-    static void UpdateNoticeToast(Action<bool, string> check)
-    {
-        var type = App.GetType("KimNotes.UpdateToast");
-        var changes = new System.Collections.Generic.List<bool>();
-        bool failSave = false;
-        int saveErrors = 0;
-        int downloads = 0;
-        var show = type.GetMethod("ShowForVersion", Flags);
-        var shown = (bool)show.Invoke(null, new object[] { "9.8.7", false,
-            new Action<bool>(value => { if (failSave) throw new IOException("preview save failure"); changes.Add(value); }), new Action(() => downloads++) });
-        Application.DoEvents();
-        var toast = (Form)type.GetField("current", Flags).GetValue(null);
-        check(shown && toast != null && toast.Visible && Screen.FromControl(toast).WorkingArea.Contains(toast.Bounds),
-            "update reminder opens within a monitor working area");
-        var close = Field<Button>(toast, "dismiss");
-        var brand = Field<Label>(toast, "appName");
-        check(toast.ClientRectangle.Contains(close.Bounds) && !close.Bounds.IntersectsWith(brand.Bounds)
-            && close.Right <= toast.ClientSize.Width - Math.Max(4, (int)Math.Round(6 * toast.DeviceDpi / 96f))
-            && close.Top >= Math.Max(4, (int)Math.Round(6 * toast.DeviceDpi / 96f)),
-            "update reminder close control is inset from rounded edges and does not overlap the app name");
-        var checkbox = Field<CheckBox>(toast, "skip");
-        checkbox.Checked = true;
-        checkbox.Checked = false;
-        check(changes.SequenceEqual(new[] { true, false }), "update reminder immediately reports skip and undo");
-        type.GetField("showSaveError", Flags).SetValue(toast, new Action(() => saveErrors++));
-        failSave = true;
-        checkbox.Checked = true;
-        check(!checkbox.Checked && saveErrors == 1 && changes.SequenceEqual(new[] { true, false }),
-            "failed skip persistence restores the prior checkbox state and reports the error");
-        bool duplicate = (bool)show.Invoke(null, new object[] { "9.8.7", false,
-            new Action<bool>(value => changes.Add(value)), new Action(() => downloads++) });
-        check(!duplicate && ReferenceEquals(type.GetField("current", Flags).GetValue(null), toast),
-            "rechecking an open reminder reuses it");
-        Field<Button>(toast, "download").PerformClick();
-        Application.DoEvents();
-        check(downloads == 1 && toast.IsDisposed, "download action opens once and closes the reminder");
-        show.Invoke(null, new object[] { "9.8.8", false, new Action<bool>(_ => { }), new Action(() => downloads++) });
-        Application.DoEvents();
-        var secondToast = (Form)type.GetField("current", Flags).GetValue(null);
-        Field<Button>(secondToast, "dismiss").PerformClick();
-        Application.DoEvents();
-        check(secondToast.IsDisposed && downloads == 1, "close control dismisses reminder without opening download");
-    }
-
     static void Tray(string root, Action<bool, string> check)
     {
         var context = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(App.GetType("KimNotes.MyApplicationContext"));
         using (var menu = (ContextMenuStrip)Call(context, "CreateTrayMenu"))
         {
             var labels = menu.Items.OfType<ToolStripMenuItem>().Select(i => i.Text).ToArray();
-            check(labels.SequenceEqual(new[] { "新建便签", "便签列表", "待办清单", "设置", "检查更新", "退出" })
+            check(labels.SequenceEqual(new[] { "新建便签", "便签列表", "待办清单", "设置", "退出" })
                 && menu.Items.OfType<ToolStripSeparator>().Count() == 1 && menu.Items[3] is ToolStripSeparator,
-                "compact native tray menu shows six actions with one separator after the to-do list");
+                "compact native tray menu shows five actions with one separator after the to-do list");
             foreach (var screen in Screen.AllScreens)
             {
                 var wa = screen.WorkingArea;
@@ -599,14 +516,13 @@ internal static class UiRegression
         var preview = card.Controls.OfType<RichTextBox>().Single();
         var timeLabel = card.Controls.OfType<Label>().Single();
         var actions = card.Controls.OfType<ToolIconButton>().ToArray();
-        check(actions.Length == 3 && actions.All(button => button.Visible && button.TabStop && button.IconSize == 16)
+        check(actions.Length == 2 && actions.All(button => button.Visible && button.TabStop && button.IconSize == 16)
             && actions.Any(button => button.IconId == "open-note" && button.AccessibleName == "打开便签")
-            && actions.Any(button => button.IconId == "trash" && button.AccessibleName == "删除便签")
-            && actions.Any(button => button.IconId == "clock" && button.AccessibleName == "历史版本"),
-            "history cards expose compact, labeled version, open and delete icons before hovering");
+            && actions.Any(button => button.IconId == "trash" && button.AccessibleName == "删除便签"),
+            "history cards expose compact, labeled open and delete icons before hovering");
         check(card.ContextMenuStrip == null && preview.ContextMenuStrip == null && timeLabel.ContextMenuStrip == null,
             "history icons replace the old right-click menu");
-        check(actions.Length == 3 && actions.All(button => card.ClientRectangle.Contains(button.Bounds)
+        check(actions.All(button => card.ClientRectangle.Contains(button.Bounds)
                 && !button.Bounds.IntersectsWith(preview.Bounds) && !button.Bounds.IntersectsWith(timeLabel.Bounds))
             && actions.All(button => actions.All(other => button == other || !button.Bounds.IntersectsWith(other.Bounds))),
             "history actions sit inside the card without covering the timestamp or note text");
@@ -900,7 +816,7 @@ internal static class UiRegression
 
     static void BrandIcons(string root, Action<bool, string> check)
     {
-        foreach (string resource in new[] { "KimNotes.note", "KimNotes.history", "KimNotes.settings.ConfigForm", "KimNotes.settings.register" })
+        foreach (string resource in new[] { "KimNotes.note", "KimNotes.history", "KimNotes.settings.ConfigForm" })
         {
             var manager = new System.Resources.ResourceManager(resource, App);
             var icon = (Icon)manager.GetObject("$this.Icon");

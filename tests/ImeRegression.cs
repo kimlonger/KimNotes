@@ -41,9 +41,8 @@ internal static class ImeRegression
                 watch.Reads = 0;
                 Call(n, "AutoSaveTick", DateTime.UtcNow.AddMinutes(1));
                 bool direct = (bool)Call(n, "SaveCurrentNoteSafe");
-                bool flushed = (bool)typeof(note).Assembly.GetType("KimNotes.utils.CloudSync").GetMethod("FlushOpen", Flags).Invoke(null, null);
-                check(!direct && !flushed && File.ReadAllBytes(path).SequenceEqual(before),
-                    "unfinished IME input defers timer saves and cloud flushes without replacing the saved document");
+                check(!direct && File.ReadAllBytes(path).SequenceEqual(before),
+                    "unfinished IME input defers local timer and explicit saves without replacing the saved document");
                 check(watch.Reads == 0 && Field<bool>(n, "hasUnsavedChanges") && !Field<bool>(n, "saveErrorShown"),
                     "waiting beyond the save ceiling does not stream the document, clear edits or report a save error during composition");
                 SendMessage(editor.Handle, 0x010E, IntPtr.Zero, IntPtr.Zero);

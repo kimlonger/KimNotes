@@ -6,7 +6,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 using KimNotes.settings;
 using KimNotes.utils;
@@ -16,14 +15,10 @@ namespace KimNotes
 {
     internal class MyApplicationContext : ApplicationContext
     {
-        private const string RestartEventName = "KimNotes_RestartSignal";
+        private const string RestartEventName = "KimNotes_WinForms_RestartSignal";
         private static history historyForm = null;
         private static ConfigForm configForm = null;
         private static TodoListForm todoForm = null;
-        private static AccountForm accountForm;
-        private FileTransferForm desktopTools;
-        private readonly FileTransferReception fileReception;
-        private CloudSync cloud;
         private NotifyIcon trayIcon;
         private TrayMenu trayMenu;
         private HotKeyHandlerForm hotkeyHandler;
@@ -32,13 +27,8 @@ namespace KimNotes
         private bool checkingReminders;
         private bool reminderCheckQueued;
         private Form currentReminder;
-        private System.Windows.Forms.Timer updateTimer;
-        private bool updateChecking;
 
         internal void SetShortcutCapture(bool capturing) => hotkeyHandler?.SetSuspended(capturing);
-        internal void ApplyFileTransferBackgroundSetting() =>
-            fileReception?.SetBackgroundEnabled(InitConfig.FileTransferBackgroundReceive);
-
         public MyApplicationContext()
         {
             // 防止程序重复启动的检查
@@ -50,11 +40,7 @@ namespace KimNotes
             // 读取配置并设置开机启动
             SetStartup();
             hotkeyHandler = new HotKeyHandlerForm(); // 初始化热键处理
-            cloud = new CloudSync();
-            fileReception = new FileTransferReception(cloud, PresentIncomingTransferAsync);
-            ApplyFileTransferBackgroundSetting();
             SetupTray(); // 托盘常驻：关掉所有窗口只是缩回托盘，进程不退出
-            SetupUpdateNotice();
             SetupReminders(); // 待办到点提醒（置顶小窗）
             // 创建并显示初始窗体
             var session = DesktopSession.Read();
@@ -69,7 +55,6 @@ namespace KimNotes
                 finally { DesktopSession.Restoring = false; DesktopSession.Remember(); }
             }
             if (!Application.OpenForms.OfType<note>().Any()) AddNewForm(restoreLatest: session == null);
-            hotkeyHandler.BeginInvoke((Action)fileReception.Start);
         }
 
         // 托盘图标 + 右键菜单；左键单击 = 唤回已开的便签窗，全关了才新建
@@ -117,7 +102,6 @@ namespace KimNotes
             menu.AddItem("便签列表", () => AddNewForm2(InitConfig.GetConfigValue("notesPath")));
             menu.AddItem("待办清单", () => ShowTodoList(), true);
             menu.AddItem("设置", () => AddNewForm3());
-            menu.AddItem("检查更新", () => CheckForUpdates(true));
             menu.AddItem("退出", () => ExitApplication());
             return menu;
         }
@@ -368,10 +352,6 @@ namespace KimNotes
         // 真正退出：Application.Exit 会触发各窗体 FormClosing 保存
         internal void ExitApplication()
         {
-            if (desktopTools?.HasActiveTransfer == true &&
-                MessageBox.Show("有文件正在传输。退出小羊便签会中断传输，确定退出？", "退出小羊便签",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
-                return;
             if (!TodoStore.TryFlush())
             {
                 MessageBox.Show("待办尚未保存成功，已保留程序和当前内容。请检查数据目录后重试。", "保存失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -437,7 +417,7 @@ namespace KimNotes
         private void SetStartup()
         {
             bool enable = bool.TryParse(InitConfig.GetConfigValue("checkBox1"), out var enabled) && enabled;
-            string appName = "小羊便签";
+            string appName = "小羊便签 WinForms";
             string exePath = Application.ExecutablePath;
 
             using (var key = Registry.CurrentUser.CreateSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Run"))
@@ -507,15 +487,10 @@ namespace KimNotes
         {
             if (disposing)
             {
-                UpdateToast.CloseCurrent();
-                FileTransferToast.CloseCurrent();
-                fileReception?.Dispose();
-                cloud?.Dispose();
                 TodoStore.Changed -= OnReminderDataChanged;
                 SystemEvents.PowerModeChanged -= OnReminderPowerChanged;
                 SystemEvents.SessionSwitch -= OnReminderSessionSwitch;
                 currentReminder?.Dispose();
-                desktopTools?.Dispose();
             }
             // 先隐形再释放，否则进程结束后任务栏会留一个点不动的死图标
             if (trayIcon != null)
@@ -529,8 +504,6 @@ namespace KimNotes
             restartEvent?.Dispose();
             reminderTimer?.Stop();
             reminderTimer?.Dispose();
-            updateTimer?.Stop();
-            updateTimer?.Dispose();
             base.Dispose(disposing);
         }
         public note AddNewForm(string fileName = null, bool restoreLatest = false)
@@ -538,7 +511,6 @@ namespace KimNotes
             if (!string.IsNullOrEmpty(fileName))
             {
                 var path = Path.GetFullPath(Path.Combine(InitConfig.GetConfigValue("notesPath"), fileName));
-                if (!CloudStore.CanShow(path)) throw new InvalidOperationException("请登录这张便签所属的账号。");
                 var existing = Application.OpenForms.OfType<note>().FirstOrDefault(n =>
                     string.Equals(n.FilePath, path, StringComparison.OrdinalIgnoreCase));
                 if (existing != null)
@@ -581,43 +553,6 @@ namespace KimNotes
             }
         }
 
-        internal void ShowAccount()
-        {
-            if (accountForm == null || accountForm.IsDisposed) {
-                accountForm = new AccountForm(cloud);
-                accountForm.FormClosed += (s,e) => accountForm = null;
-                accountForm.Show();
-            } else accountForm.Activate();
-        }
-
-        internal void ShowDesktopTools()
-        {
-            if (fileReception.IsSignedIn)
-            {
-                GetDesktopTools().ShowOrActivate();
-                return;
-            }
-            ShowAccount();
-            accountForm.BringLoginForward();
-        }
-
-        private FileTransferForm GetDesktopTools()
-        {
-            if (desktopTools == null || desktopTools.IsDisposed)
-            {
-                desktopTools = new FileTransferForm(fileReception);
-                desktopTools.FormClosed += (sender, args) =>
-                {
-                    if (ReferenceEquals(desktopTools, sender)) desktopTools = null;
-                };
-            }
-            return desktopTools;
-        }
-
-        private Task PresentIncomingTransferAsync(IFileTransferConnection connection, IncomingTransfer offer, CancellationToken token) =>
-            DesktopSession.Exiting || token.IsCancellationRequested || !fileReception.IsSignedIn
-                ? Task.CompletedTask : GetDesktopTools().ReceiveIncomingAsync(connection, offer, token);
-
         /// <summary>待办清单：全局只有一张，任何入口都是激活+置前；可指定要高亮闪一下的待办。</summary>
         public void ShowTodoList(int highlightId = -1)
         {
@@ -629,62 +564,5 @@ namespace KimNotes
             }
             todoForm.BringForward(highlightId);
         }
-
-        private void SetupUpdateNotice()
-        {
-            if (UpdateNotice.VersionUrl == null) return;
-            updateTimer = new System.Windows.Forms.Timer { Interval = 15000 };
-            updateTimer.Tick += (s, e) => { updateTimer.Interval = 3600000; CheckForUpdates(false); };
-            updateTimer.Start();
-        }
-
-        private async void CheckForUpdates(bool manual)
-        {
-            if (UpdateNotice.VersionUrl == null)
-            {
-                if (manual) MessageBox.Show("本构建未配置更新地址。", "小羊便签", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-            if (updateChecking) return;
-            updateChecking = true;
-            try
-            {
-                string version = await UpdateNotice.FetchVersionAsync();
-                if (trayIcon == null) return;
-                if (UpdateNotice.IsNewer(version, Application.ProductVersion))
-                {
-                    string today = DateTime.Now.ToString("yyyy-MM-dd");
-                    string skipped = InitConfig.GetConfigValue("skippedUpdateVersion");
-                    if (manual || UpdateNotice.ShouldNotify(version, Application.ProductVersion, skipped,
-                        InitConfig.GetConfigValue("lastUpdateNoticeVersion"), InitConfig.GetConfigValue("lastUpdateNoticeDate"), today))
-                    {
-                        bool shown = UpdateToast.ShowForVersion(version, UpdateNotice.IsSkipped(version, skipped), isSkipped =>
-                        {
-                            // A manual check can also undo the skip. A later version is not skipped automatically.
-                            InitConfig.SetConfigValue("skippedUpdateVersion", isSkipped ? version : "");
-                        }, OpenDownloadPage);
-                        if (shown && !manual)
-                        {
-                            try { InitConfig.SetConfigValues(new Dictionary<string, string> {
-                                { "lastUpdateNoticeVersion", version }, { "lastUpdateNoticeDate", today }
-                            }); } catch (Exception e) { Program.LogError(e); }
-                        }
-                    }
-                }
-                else if (manual) MessageBox.Show("当前已是最新版本。", "小羊便签", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-            catch (Exception) { if (manual && trayIcon != null) MessageBox.Show("暂时无法检查更新，请检查网络后重试。", "小羊便签", MessageBoxButtons.OK, MessageBoxIcon.Information); }
-            finally { updateChecking = false; }
-        }
-
-        private static void OpenDownloadPage()
-        {
-            var url = UpdateNotice.DownloadPage;
-            if (url == null) return;
-            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-            catch (Exception) { MessageBox.Show("无法打开浏览器，请在官网下载。", "小羊便签", MessageBoxButtons.OK, MessageBoxIcon.Information); }
-        }
-
-
     }
 }

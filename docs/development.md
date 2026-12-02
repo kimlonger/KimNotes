@@ -2,49 +2,24 @@
 
 ## 编译运行
 
-技术栈：C# / .NET Framework 4.8 / WinForms，旧式 csproj 与 `packages.config`；第三方依赖为 Newtonsoft.Json 13.0.3。
+WinForms 版使用 C# 和 .NET Framework 4.8，NuGet 依赖为 Newtonsoft.Json。
 
 1. 使用 Visual Studio 2019 / 2022 打开 `KimNotes.sln`，安装 .NET Framework 4.8 目标包并还原 NuGet 包。
-2. 如需使用 OCR / 翻译，在项目根目录自行创建 `baidu-credentials.local.json`：
-
-   ```json
-   {
-     "TRANSLATE_APP_ID": "你的翻译 App ID",
-     "TRANSLATE_SECRET": "你的翻译密钥",
-     "OCR_API_KEY": "你的 OCR API Key",
-     "OCR_SECRET": "你的 OCR Secret Key"
-   }
-   ```
-
-   此文件已被 Git 忽略，构建时嵌入应用，不在 ZIP 中单独分发。公开源码不包含服务密钥；未提供此文件仍可编译，OCR / 翻译不可用。
-
-3. 按 F5 运行，或在 Visual Studio 开发者命令提示符中执行：
+2. 按 F5 运行，或在 Visual Studio 开发者命令提示符中执行：
 
    ```powershell
    msbuild KimNotes.csproj -p:Configuration=Release
    ```
 
-### 桌面端服务地址
+## OCR 和翻译
 
-需要账号同步、官网入口、更新检查或跨网互传时，把 `desktop-endpoints.example.json` 复制为项目根目录的 `desktop-endpoints.local.json`，再填写实际地址：
+首次运行后，将 [空白配置示例](../baidu-credentials.example.json) 复制到 `%AppData%\KimNotes-WinForms\baidu-credentials.local.json`，填写你自己的百度服务凭据。OCR 使用 `OCR_API_KEY` 和 `OCR_SECRET`，翻译使用 `TRANSLATE_APP_ID` 和 `TRANSLATE_SECRET`。各自配置后即可使用对应功能。
 
-- `websiteRoot` 是官网的 HTTPS 根地址，用于官网、注册、资料、更新和取件链接。
-- `apiBase` 是桌面便签 API 的完整 HTTPS 基址，包含路径前缀。
-- `rendezvousEndpoint` 可指定 UDP 配对服务器的 `主机:端口`。省略时使用官网主机和端口 `43763`。
-
-本地配置已加入 Git 忽略规则。构建时会把地址嵌入 EXE。地址变更后需要重新编译。无此文件的构建可离线新建、编辑和保存便签；账号同步、更新等服务功能需要配置地址。为联网分发包构建时可要求配置文件存在：
-
-```powershell
-msbuild KimNotes.csproj -p:Configuration=Release -p:RequireDesktopEndpoints=true
-```
-
-### 官网源码
-
-官网源码位于 [`website/`](../website/)，静态页面和图片在 `website/public/`。安装 Node.js 与 npm 后，可在该目录执行 `npm ci`、`npm run dev` 做本地预览。正式发布统一在上海服务器，验证和发布入口见 [官网说明](../website/README.md)。
+也可以设置同名环境变量，变量名加上 `KIMNOTES_` 前缀，例如 `KIMNOTES_OCR_API_KEY`。环境变量优先。本机配置由程序在使用功能时读取，无需重新编译。提交代码或分发程序时请只保留空白示例。
 
 ## 数据存放与备份
 
-默认数据目录为 `%AppData%\KimNotes\`，便签和截图目录可在设置中修改。
+默认数据目录为 `%AppData%\KimNotes-WinForms\`，便签和截图目录可在设置中修改。旧版数据仍在原位置。要沿用旧版本机便签，可先备份，将需要的 RTF 及其配色文件复制到新目录。
 
 | 文件 / 目录 | 用途 |
 |---|---|

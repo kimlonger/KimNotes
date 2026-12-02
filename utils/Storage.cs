@@ -11,7 +11,7 @@ namespace KimNotes.utils
             new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // Override is also used by the regression runner; real user data is never touched by tests.
         public static string Root => Environment.GetEnvironmentVariable("KIMNOTES_DATA_DIR") ??
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KimNotes");
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KimNotes-WinForms");
 
         public static bool Incognito => bool.TryParse(InitConfig.GetConfigValue("checkBox3"), out var value) && value;
 

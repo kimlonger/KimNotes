@@ -200,7 +200,7 @@ namespace KimNotes
         private bool compact;
         private bool deleted;
         private bool metadataDirty;
-        private bool cloudThemeDirty;
+        private bool previewThemeDirty;
         private bool saveErrorShown;
         private bool shutdownHandlersRemoved;
         private bool dpiLayoutQueued;
@@ -614,7 +614,6 @@ namespace KimNotes
                 return;
             }
             var latestFile = new DirectoryInfo(notePath).GetFiles("*.rtf")
-                .Where(f => CloudStore.CanShow(f.FullName))
                 .OrderByDescending(f => f.LastWriteTime)
                 .FirstOrDefault();
 
@@ -638,7 +637,6 @@ namespace KimNotes
         private void LoadFileContent(string fileName)
         {
             string filePath = Path.Combine(notePath, fileName);
-            if (!CloudStore.CanShow(filePath)) throw new InvalidOperationException("请登录此便签所属的账号。");
             if (File.Exists(filePath))
             {
                 suppressTextChangedTracking = true;
@@ -769,12 +767,12 @@ namespace KimNotes
         public void InsertImage(Image image)
         {
             if (image == null || IsDisposed) return;
-            AppendCloudImage(richTextBox1, image);
+            AppendRtfImage(richTextBox1, image);
             hasUnsavedChanges = true;
             SaveCurrentNoteSafe();
         }
 
-        internal static void AppendCloudImage(RichTextBox editor, Image image)
+        internal static void AppendRtfImage(RichTextBox editor, Image image)
         {
             // RichEdit 2.0 cannot import PNG RTF reliably. Embed a WMF picture, which it can round-trip.
             int maxWidth = Math.Max(96, editor.ClientSize.Width - 24);
@@ -783,7 +781,7 @@ namespace KimNotes
             {
                 int width = Math.Max(1,(int)Math.Round(image.Width * scale * 1440d / reference.DpiX));
                 int height = Math.Max(1,(int)Math.Round(image.Height * scale * 1440d / reference.DpiY));
-                editor.SelectedRtf = "{\\rtf1\\ansi" + CloudDocuments.LosslessPicture(image,"\\picwgoal"+width+"\\pichgoal"+height) + "}";
+                editor.SelectedRtf = "{\\rtf1\\ansi" + RtfPicture.Encode(image,"\\picwgoal"+width+"\\pichgoal"+height) + "}";
             }
         }
 
@@ -970,7 +968,7 @@ namespace KimNotes
         private const int MoreRowHeight = 32;
         private Panel morePanel;
         private TableLayoutPanel swatchTable;
-        private Panel moreRowTodo, moreRowList, moreRowTools, moreRowSet;
+        private Panel moreRowTodo, moreRowList, moreRowSet;
         private Label todoBadge;
         private readonly List<Button> swatchButtons = new List<Button>();
         private bool moreOpen;
@@ -1023,7 +1021,7 @@ namespace KimNotes
                     if (currentTheme?.Id == theme.Id) return;
                     ApplyTheme(theme);
                     metadataDirty = true;
-                    cloudThemeDirty = true;
+                    previewThemeDirty = true;
                     lastEditUtc = DateTime.UtcNow;
                     SetSaveStatus("未保存");
                 };
@@ -1034,16 +1032,13 @@ namespace KimNotes
 
             var rowTodo = BuildMenuRow("todo", "待办清单", () => Program.AppContext.ShowTodoList(), out todoBadge);
             var rowList = BuildMenuRow("notes", "便签列表", () => Program.AppContext.AddNewForm2(InitConfig.GetConfigValue("notesPath")));
-            var rowTools = BuildMenuRow("toolbox", "桌面工具", () => Program.AppContext.ShowDesktopTools());
             var rowSet = BuildMenuRow("gear", "设置", () => Program.AppContext.AddNewForm3());
             moreRowTodo = rowTodo;
             moreRowList = rowList;
-            moreRowTools = rowTools;
             moreRowSet = rowSet;
 
             // Dock=Top 叠加顺序：后加入者靠上
             morePanel.Controls.Add(rowSet);
-            morePanel.Controls.Add(rowTools);
             morePanel.Controls.Add(rowList);
             morePanel.Controls.Add(rowTodo);
             morePanel.Controls.Add(swatchTable);
@@ -1156,8 +1151,8 @@ namespace KimNotes
             if (moreRowSet == null) return;
             int rowHeight = MorePx(MoreRowHeight);
             swatchTable.Height = MorePx(MorePaletteHeight);
-            moreRowTodo.Height = moreRowList.Height = moreRowTools.Height = moreRowSet.Height = rowHeight;
-            var bounds = new Rectangle(0, 0, ClientSize.Width, swatchTable.Height + rowHeight * 4);
+            moreRowTodo.Height = moreRowList.Height = moreRowSet.Height = rowHeight;
+            var bounds = new Rectangle(0, 0, ClientSize.Width, swatchTable.Height + rowHeight * 3);
             if (morePanel.Bounds == bounds && morePanel.Region != null) return;
             morePanel.Bounds = bounds;
             var previous = morePanel.Region;
@@ -1520,7 +1515,7 @@ namespace KimNotes
                     hasUnsavedChanges = false;
                     richTextBox1.Modified = false;
                     metadataDirty = false;
-                    cloudThemeDirty = false;
+                    previewThemeDirty = false;
                     captionTitle.Text = "小羊便签";
                     saveErrorShown = false;
                     SetSaveStatus("");
@@ -1532,7 +1527,7 @@ namespace KimNotes
                     : currentFileName;
                 string path = Path.GetFullPath(Path.Combine(notePath, fileName));
                 bool previewChanged = firstSave || hasUnsavedChanges || richTextBox1.Modified || !File.Exists(path);
-                bool syncChanged=previewChanged || cloudThemeDirty;
+                bool refreshList = previewChanged || previewThemeDirty;
                 if (previewChanged)
                 {
                     Storage.Write(path, temp => richTextBox1.SaveFile(temp, RichTextBoxStreamType.RichText));
@@ -1548,7 +1543,7 @@ namespace KimNotes
                 hasUnsavedChanges = false;
                 richTextBox1.Modified = false;
                 metadataDirty = false;
-                cloudThemeDirty = false;
+                previewThemeDirty = false;
                 captionTitle.Text = "小羊便签";
                 saveErrorShown = false;
                 savedStatusUntil = DateTime.UtcNow.AddSeconds(3);
@@ -1556,9 +1551,8 @@ namespace KimNotes
                 DesktopSession.Remember();
                 if (previewChanged) {
                     try {NoteIndex.UpdateFromText(path,richTextBox1.Text);} catch(Exception error) {Program.LogError(error);}
-                    Storage.NotifyNotesChanged();
                 }
-                if (syncChanged) CloudSync.Current?.Saved(path);
+                if (refreshList) Storage.NotifyNotesChanged();
                 return true;
             }
             catch (Exception ex)
@@ -1711,7 +1705,8 @@ namespace KimNotes
                 richTextBox1.Select(start+length,0);richTextBox1.SelectedText=insertion;
                 richTextBox1.Select(start+length+insertion.Length,0);
                 toolTip.SetToolTip(button5,TranslationHint);
-            } catch(Exception error) {Program.LogError(error);TranslationMessage("翻译未完成，请检查网络后重试");}
+            } catch(ServiceConfigurationException error) {TranslationMessage(error.Message);}
+            catch(Exception) {TranslationMessage("翻译未完成，请检查网络后重试");}
             finally {if(!IsDisposed && !button5.IsDisposed)button5.Enabled=true;}
         }
 

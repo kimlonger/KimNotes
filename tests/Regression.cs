@@ -66,6 +66,46 @@ internal static class Regression
         Call(n, "HideMore");
     }
 
+    static void TestLocalServiceCredentials()
+    {
+        const string setting = "KIMNOTES_OCR_API_KEY";
+        const string translation = "KIMNOTES_TRANSLATE_APP_ID";
+        var previousValue = Environment.GetEnvironmentVariable(setting);
+        var previousTranslation = Environment.GetEnvironmentVariable(translation);
+        string path = Path.Combine(root, "baidu-credentials.local.json");
+        try
+        {
+            Environment.SetEnvironmentVariable(setting, null);
+            Environment.SetEnvironmentVariable(translation, null);
+            Assert(!App.GetManifestResourceNames().Any(name => name.Contains("credentials")),
+                "构建产物没有嵌入凭据文件");
+            try
+            {
+                Static("KimNotes.utils.RemoteCallUtils", "generalBasic", "synthetic image");
+                throw new Exception("OCR unexpectedly accepted missing credentials.");
+            }
+            catch (TargetInvocationException invocation)
+            {
+                Assert(invocation.InnerException.GetType().Name == "ServiceConfigurationException",
+                    "OCR 缺少本机凭据时在发送请求前提示");
+            }
+
+            File.WriteAllText(path, "{\"OCR_API_KEY\":\"local-test-value\",\"TRANSLATE_APP_ID\":\"local-translate-id\"}");
+            Assert((string)Static("KimNotes.utils.ServiceCredentials", "Get", "OCR_API_KEY") == "local-test-value" &&
+                (string)Static("KimNotes.utils.ServiceCredentials", "Get", "TRANSLATE_APP_ID") == "local-translate-id",
+                "OCR 和翻译能读取本机配置");
+            Environment.SetEnvironmentVariable(setting, "temporary-test-value");
+            Assert((string)Static("KimNotes.utils.ServiceCredentials", "Get", "OCR_API_KEY") == "temporary-test-value",
+                "个人环境变量优先于配置文件");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(setting, previousValue);
+            Environment.SetEnvironmentVariable(translation, previousTranslation);
+            File.Delete(path);
+        }
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -76,25 +116,14 @@ internal static class Regression
         try
         {
             Static("KimNotes.utils.InitConfig", "InitSettings");
-            Assert((bool)Static("KimNotes.utils.UpdateNotice", "IsNewer", "1.4.19", "1.4.18.0"), "更新通知识别新版本");
-            Assert(!(bool)Static("KimNotes.utils.UpdateNotice", "IsNewer", "1.4.18", "1.4.18.0"), "版本号位数不同但版本相同时不提示");
-            Assert(!(bool)Static("KimNotes.utils.UpdateNotice", "IsNewer", "invalid", "1.4.18"), "无效版本不触发更新提示");
-            Assert((bool)Static("KimNotes.utils.UpdateNotice", "ShouldNotify", "1.4.21", "1.4.20", null, null, null, "2026-11-10"), "当天先前检查无更新后，发布新版本仍可提醒");
-            Assert(!(bool)Static("KimNotes.utils.UpdateNotice", "ShouldNotify", "1.4.21.0", "1.4.20", null, "1.4.21", "2026-11-10", "2026-11-10"), "同一版本当天不重复提醒，版本格式差异视为相同");
-            Assert((bool)Static("KimNotes.utils.UpdateNotice", "ShouldNotify", "1.4.21", "1.4.20", null, "1.4.21", "2026-11-10", "2026-11-11"), "未跳过的版本次日继续提醒");
-            Assert(!(bool)Static("KimNotes.utils.UpdateNotice", "ShouldNotify", "1.4.21", "1.4.20", "1.4.21.0", null, null, "2026-11-11"), "跳过版本后次日不提醒");
-            Assert((bool)Static("KimNotes.utils.UpdateNotice", "ShouldNotify", "1.4.22", "1.4.20", "1.4.21", "1.4.21", "2026-11-10", "2026-11-10"), "跳过旧版后新版当天仍提醒");
-            Assert(!(bool)Static("KimNotes.utils.UpdateNotice", "ShouldNotify", "invalid", "1.4.20", null, null, null, "2026-11-10"), "无效远端版本不记录提醒");
-            var remoteVersion = (string)Static("KimNotes.utils.UpdateNotice", "ParseVersion", "{\"version\":\"1.4.20\"}");
-            Assert((bool)Static("KimNotes.utils.UpdateNotice", "IsNewer", remoteVersion, Application.ProductVersion), "模拟官网版本响应可识别更新");
             using (var settings = new KimNotes.settings.ConfigForm())
             {
                 var siteLink = Field<LinkLabel>(settings, "aboutSite");
-                var website = (Uri)App.GetType("KimNotes.utils.DesktopEndpoints").GetProperty("WebsiteRoot", Flags).GetValue(null, null);
                 Assert(siteLink.Text == "访问官网" && siteLink.Links.Count == 1 &&
-                    (string)siteLink.Links[0].LinkData == website?.AbsoluteUri,
-                    "设置页的官网链接使用构建注入的地址");
+                    (string)siteLink.Links[0].LinkData == "https://note.kimlulu.com/",
+                    "设置保留手动打开官网的入口");
             }
+            TestLocalServiceCredentials();
             TestAtomicWrites();
             TestConfigFailure();
             TestNotes();
@@ -554,9 +583,6 @@ internal static class Regression
         {
             settings.Show(); Application.DoEvents();
             Assert(!Descendants(settings).Any(x => x.Text == "OCR / 翻译凭证"), "settings no longer exposes credential entry or editing controls");
-            string[] keys = { "TRANSLATE_APP_ID", "TRANSLATE_SECRET", "OCR_API_KEY", "OCR_SECRET" };
-            Assert(keys.All(key => !string.IsNullOrWhiteSpace((string)Static("KimNotes.utils.ServiceCredentials", "Get", key))),
-                "packaged OCR and translation credentials load from embedded resource without user configuration");
             using (var bitmap = new Bitmap(settings.Width, settings.Height))
             {
                 settings.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size));

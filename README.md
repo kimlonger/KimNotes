@@ -1,26 +1,25 @@
 # 小羊便签 KimNotes
 
-免费开源的 Windows 桌面便签：记录文字与图片、截图标注、贴图和待办提醒。支持本地使用，也可登录账号同步便签。
+免费开源的 Windows 桌面便签。WinForms 版提供本地便签、截图标注、贴图和待办提醒。
 
-Free, open-source sticky notes for Windows with optional cloud sync, screenshot annotation, image pinning, OCR and reminders.
+Free, open-source Windows sticky notes with local storage, screenshot annotation, image pinning, reminders, OCR and translation.
 
-[官网](https://note.kimlulu.com/) · [下载 v1.4.22](https://note.kimlulu.com/downloads/KimNotes-v1.4.22.zip) · [GitHub Releases](https://github.com/kimlonger/KimNotes/releases)
+[官网](https://note.kimlulu.com/) · [编译 WinForms](docs/development.md)
 
 | 桌面便签 | 截图与标注 | 待办提醒 |
 |:---:|:---:|:---:|
-| <img src="website/public/assets/showcase/hero-mint.png" width="230" alt="桌面便签"> | <img src="docs/screenshot-selection-v1.4.18.png" width="350" alt="截图工具栏"> | <img src="docs/todos-v1.4.18.png" width="230" alt="待办清单"> |
+| <img src="docs/desktop-preview.png" width="230" alt="桌面便签"> | <img src="docs/screenshot-selection-v1.4.18.png" width="350" alt="截图工具栏"> | <img src="docs/todos-v1.4.18.png" width="230" alt="待办清单"> |
 
 ## 功能
 
 - **便签**：文字和图片、独立主题、置顶、自动保存与桌面布局记忆。
 - **截图与贴图**：框选、标注、OCR、贴图，支持将截图插入便签和回看最近贴图。
 - **待办**：支持每天、工作日和每周循环提醒。
-- **云同步**：登录后自动同步便签和图片，新电脑登录后可下载；离线时先保存本机。
-- **网页端**：查看、搜索和编辑普通便签，桌面富文本便签可查看。
+- **文字识别与翻译**：截图识别和选中文字翻译，使用自己配置的百度服务凭据。
 
 ## 开始使用
 
-支持 Windows 10 / 11，需要 .NET Framework 4.8。下载后完整解压，运行 `KimNotes.exe`；升级前请先从托盘退出旧版。
+支持 Windows 10 / 11，需要 .NET Framework 4.8。按编译说明生成 WinForms 版，运行 `KimNotes.exe`。
 
 - 截图：`Ctrl + F1`
 - 唤回最近贴图：`Ctrl + F2`
@@ -28,10 +27,10 @@ Free, open-source sticky notes for Windows with optional cloud sync, screenshot 
 
 快捷键可在设置中修改。关闭所有便签后，程序仍在系统托盘运行。
 
-便签和待办可离线使用，登录为可选。登录后可同步待办并在网页版查看；贴图历史保存在本机；OCR 和翻译通过百度服务联网处理相应图片或文字。
+便签、待办和贴图历史保存在本机。只有主动使用 OCR 或翻译时，才会向百度服务发送所选截图或文字。[配置个人凭据](docs/development.md#ocr-和翻译)
 
 ## 开发与反馈
 
-桌面端使用 C#、WinForms 和 .NET Framework 4.8。构建、数据备份及测试方法见 [开发与数据维护](docs/development.md)；本次更新见 [v1.4.22 发布说明](docs/release-v1.4.22.md)。欢迎通过 [Issues](https://github.com/kimlonger/KimNotes/issues) 反馈或提交改进。
+`winform` 是本仓库的默认分支，使用 C# 和 .NET Framework 4.8。[开发与数据维护](docs/development.md) · [Issues](https://github.com/kimlonger/KimNotes/issues)
 
 [LINUX DO 社区](https://linux.do) · [Apache License 2.0](LICENSE)

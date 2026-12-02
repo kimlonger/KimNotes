@@ -118,26 +118,17 @@ internal static class StartupRegression
         try{
             Directory.CreateDirectory(args[0]);Environment.SetEnvironmentVariable("KIMNOTES_DATA_DIR",args[0]);
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);InitConfig.InitSettings();
-            using(var sync=new CloudSync()){
+            {
                 int monitor=0;
                 foreach(var screen in Screen.AllScreens){
                     string tag="screen-"+(monitor++);
                     Show(()=>new note(),tag+"-note",screen,args[0]);
                     Show(()=>new KimNotes.settings.ConfigForm(),tag+"-settings",screen,args[0]);
-                    Show(()=>new KimNotes.settings.AccountForm(sync),tag+"-account",screen,args[0]);
                     Show(()=>new history(InitConfig.GetConfigValue("notesPath")),tag+"-history",screen,args[0]);
                     Show(()=>new TodoListForm(),tag+"-todos",screen,args[0]);
                     Show(()=>new TodoEditDialog("new task",false),tag+"-editor",screen,args[0]);
-                    using (var reception = new FileTransferReception(null, null))
-                        Show(() => new FileTransferForm(reception), tag + "-desktop-tools", screen, args[0]);
                     Show(()=>new ScreenshotToolbarForm(action=>{}),tag+"-screenshot-toolbar",screen,args[0]);
                 }
-                Check(UpdateToast.ShowForVersion("9.8.7", false, _ => { }, () => { }), "update reminder opens");
-                try { VerifyWindowCorners(Application.OpenForms.OfType<UpdateToast>().Single(), "update reminder"); }
-                finally { UpdateToast.CloseCurrent(); }
-                FileTransferToast.Show(Screen.PrimaryScreen, NoteTheme.Current(), "文件已接收", "test.txt");
-                try { VerifyWindowCorners(Application.OpenForms.OfType<FileTransferToast>().Single(), "file-transfer reminder"); }
-                finally { FileTransferToast.CloseCurrent(); }
                 using(var owner=new note())using(var dialog=new TodoEditDialog("modal task",false)){
                     owner.Show();Application.DoEvents();var spies=Tree(dialog).Where(c=>c!=dialog).Select(c=>new PaintSpy(c)).ToList();
                     Exception failure=null;

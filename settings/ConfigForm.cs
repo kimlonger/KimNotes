@@ -16,7 +16,6 @@ namespace KimNotes.settings
         private NoteTheme currentTheme;
 
         private CheckBox taskbarCheckBox;
-        private CheckBox fileTransferBackgroundCheckBox;
         private RadioControl rdPopup, rdSound;
         private Button keycapBtn, browse1, browse2;
         private Label hintLabel;
@@ -38,7 +37,6 @@ namespace KimNotes.settings
         private const int KEY_WIDTH = 112;
         private const int COLGAP = 10;
         private const int BROWSE_W = 28;
-        private const int PROFILE_W = 62;
         private const int REMINDER_LABEL_H = 15;
 
         public ConfigForm()
@@ -101,7 +99,6 @@ namespace KimNotes.settings
 
             // 隐藏但保留的配置载体（云端备份 / 检查更新，功能未上线）
             checkBox2.Visible = false;
-            buttonUpdate.Visible = false;
             // textBox1 仅作为快捷键原始值载体（键帽 button 负责显示/捕获），隐藏保留
             textBox1.Visible = false;
             // label5/label8 为设计器遗留控件，关于区改用新建 AutoSize 标签，隐藏保留
@@ -109,7 +106,6 @@ namespace KimNotes.settings
             label8.Visible = false;
             bodyPanel.Controls.Add(textBox1);
             bodyPanel.Controls.Add(checkBox2);
-            bodyPanel.Controls.Add(buttonUpdate);
             bodyPanel.Controls.Add(label5);
             bodyPanel.Controls.Add(label8);
 
@@ -154,74 +150,11 @@ namespace KimNotes.settings
             return sec;
         }
 
-        private void AddAccountStatus(Panel section)
-        {
-            var avatar = new AccountAvatar { Name = "settings-avatar", Size = new Size(Dpi(56), Dpi(56)) };
-            var status = new LinkLabel
-            {
-                Name = "settings-account", AutoSize = true, Font = labelFont,
-                BackColor = Color.White, LinkColor = Accent, ActiveLinkColor = Accent,
-                VisitedLinkColor = Accent, LinkBehavior = LinkBehavior.HoverUnderline,
-                AccessibleDescription = "打开账号窗口", Cursor = Cursors.Hand
-            };
-            section.Controls.Add(avatar);
-            section.Controls.Add(status);
-            status.LinkClicked += (s, e) => Program.AppContext?.ShowAccount();
-            avatar.Cursor = Cursors.Hand;
-            avatar.Click += (s, e) => Program.AppContext?.ShowAccount();
-
-            void PlaceAccountStatus()
-            {
-                int center = section.ClientSize.Width / 2;
-                int statusGap = Dpi(4);
-                int height = avatar.Height + statusGap + status.Height;
-                int top = Math.Max(0, (section.ClientSize.Height - Dpi(GAP) - height) / 2);
-                avatar.Location = new Point(center - avatar.Width / 2, top);
-                status.Location = new Point(center - status.Width / 2, avatar.Bottom + statusGap);
-            }
-            section.Resize += (s, e) => PlaceAccountStatus();
-
-            var sync = CloudSync.Current;
-            void RefreshAccountStatus()
-            {
-                if (IsDisposed || Disposing) return;
-                if (IsHandleCreated && InvokeRequired)
-                {
-                    BeginInvoke((Action)RefreshAccountStatus);
-                    return;
-                }
-
-                bool signedIn = sync?.Session != null && !sync.NeedsLogin;
-                avatar.SetIdentity(sync?.Session, signedIn, sync?.AvatarImage);
-                string text = signedIn ? "已登录" : "未登录";
-                if (status.Text == text) return;
-                status.Text = text;
-                status.AccessibleName = text + "，打开账号窗口";
-                PlaceAccountStatus();
-            }
-            RefreshAccountStatus();
-            if (sync != null)
-            {
-                sync.Changed += RefreshAccountStatus;
-                Disposed += (s, e) => sync.Changed -= RefreshAccountStatus;
-            }
-        }
-
-
         private void BuildGeneral()
         {
             taskbarCheckBox = new CheckBox { Text = "显示任务栏" };
-            fileTransferBackgroundCheckBox = new CheckBox
-            {
-                Name = "settings-file-transfer-background",
-                Text = "文件传输",
-                AccessibleDescription = "登录并开启后，在托盘运行时也能接收文件请求"
-            };
-            var options = new[] { checkBox1, checkBox3, taskbarCheckBox, fileTransferBackgroundCheckBox };
+            var options = new[] { checkBox1, checkBox3, taskbarCheckBox };
             var sec = AddRows(ROW_H * 3 + REMINDER_LABEL_H + GAP);
-            var profile = new Panel { Dock = DockStyle.Right, Width = Dpi(PROFILE_W), BackColor = Color.White };
-            sec.Controls.Add(profile);
-            AddAccountStatus(profile);
             for (int index = 0; index < options.Length; index++)
             {
                 var option = options[index];
@@ -242,28 +175,24 @@ namespace KimNotes.settings
             sec.Controls.Add(rdSound);
             rdPopup.CheckedChanged += (s, e) => { if (rdPopup.Checked) rdSound.Checked = false; };
             rdSound.CheckedChanged += (s, e) => { if (rdSound.Checked) rdPopup.Checked = false; };
-            var optionsTip = new ToolTip();
-            optionsTip.SetToolTip(fileTransferBackgroundCheckBox, fileTransferBackgroundCheckBox.AccessibleDescription);
-            Disposed += (s, e) => optionsTip.Dispose();
-
             var leftColumn = new Control[] { checkBox1, taskbarCheckBox, rdPopup };
-            var rightColumn = new Control[] { checkBox3, fileTransferBackgroundCheckBox, rdSound };
+            var rightColumn = new Control[] { checkBox3, null, rdSound };
             void LayoutGeneral()
             {
-                int availableWidth = sec.ClientSize.Width - profile.Width - Dpi(COLGAP);
+                int availableWidth = sec.ClientSize.Width;
                 int minRightX = leftColumn.Max(option => option.Width) + Dpi(COLGAP);
-                int maxRightX = availableWidth - rightColumn.Max(option => option.Width);
+                int maxRightX = availableWidth - Math.Max(checkBox3.Width, rdSound.Width);
                 int rightX = Math.Max(minRightX, Math.Min(availableWidth / 2, maxRightX));
                 reminderLabel.Location = new Point(0, Dpi(ROW_H * 2) + (Dpi(REMINDER_LABEL_H) - reminderLabel.Height) / 2);
                 for (int row = 0; row < leftColumn.Length; row++)
                 {
                     int center = Dpi(row * ROW_H + (row == 2 ? REMINDER_LABEL_H : 0)) + Dpi(ROW_H) / 2;
                     leftColumn[row].Location = new Point(0, center - leftColumn[row].Height / 2);
-                    rightColumn[row].Location = new Point(rightX, center - rightColumn[row].Height / 2);
+                    if (rightColumn[row] != null) rightColumn[row].Location = new Point(rightX, center - rightColumn[row].Height / 2);
                 }
             }
             sec.SizeChanged += (s, e) => LayoutGeneral();
-            foreach (var option in leftColumn.Concat(rightColumn))
+            foreach (var option in leftColumn.Concat(rightColumn).Where(option => option != null))
                 option.SizeChanged += (s, e) => LayoutGeneral();
             LayoutGeneral();
         }
@@ -451,10 +380,9 @@ namespace KimNotes.settings
                 LinkColor = Accent, ActiveLinkColor = Accent, VisitedLinkColor = Accent,
                 LinkBehavior = LinkBehavior.HoverUnderline, Cursor = Cursors.Hand,
                 AccessibleName = "访问小羊便签官网" };
-            aboutSite.Links.Add(0, aboutSite.Text.Length, UpdateNotice.DownloadPage);
+            aboutSite.Links.Add(0, aboutSite.Text.Length, "https://note.kimlulu.com/");
             aboutSite.LinkClicked += (s, e) => {
                 var url = (string)e.Link.LinkData;
-                if (url == null) { MessageBox.Show(this, "本构建未配置官网地址。", "小羊便签", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
                 catch (Exception) { MessageBox.Show(this, "无法打开浏览器。", "小羊便签", MessageBoxButtons.OK, MessageBoxIcon.Information); }
             };
@@ -734,7 +662,6 @@ namespace KimNotes.settings
             SetCheck(checkBox2, InitConfig.GetConfigValue("checkBox2"));
             SetCheck(checkBox3, InitConfig.GetConfigValue("checkBox3"));
             taskbarCheckBox.Checked = InitConfig.ShowTaskbarIcons;
-            fileTransferBackgroundCheckBox.Checked = InitConfig.FileTransferBackgroundReceive;
             textBox1.Text = InitConfig.GetConfigValue("shortcutKey") ?? "";
             textBox3.Text = InitConfig.GetConfigValue("notesPath") ?? "";
             textBox4.Text = InitConfig.GetConfigValue("imagesPath") ?? "";
@@ -773,7 +700,6 @@ namespace KimNotes.settings
                 { "checkBox2", checkBox2.Checked.ToString() },
                 { "checkBox3", checkBox3.Checked.ToString() },
                 { "showInTaskbar", taskbarCheckBox.Checked.ToString() },
-                { InitConfig.FileTransferBackgroundReceiveKey, fileTransferBackgroundCheckBox.Checked.ToString() },
                 { "shortcutKey", textBox1.Text },
                 { InitConfig.LatestNoteHotkeyKey, historyKeyValues[InitConfig.LatestNoteHotkeyKey] },
                 { "recallKey", historyKeyValues["recallKey"] },
@@ -799,7 +725,6 @@ namespace KimNotes.settings
             try
             {
                 bool restarting = SaveAndRestartIfNeeded(save, MyApplicationContext.RestartApplication);
-                Program.AppContext?.ApplyFileTransferBackgroundSetting();
                 if (restarting) ExitAfterApplying();
                 else Close();
             }

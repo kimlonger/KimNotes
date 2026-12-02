@@ -1259,7 +1259,7 @@ namespace KimNotes
                 
                 if (e.Error != null)
                 {
-                    MessageBox.Show($"识别失败: {e.Error.Message}");
+                    MessageBox.Show(e.Error is ServiceConfigurationException ? e.Error.Message : "文字识别未完成，请检查网络和 OCR 凭证。");
                     return;
                 }
 

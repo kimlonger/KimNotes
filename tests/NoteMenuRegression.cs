@@ -55,18 +55,6 @@ internal static class NoteMenuRegression
         var contextField = app.GetType("Program").GetField("AppContext", Flags);
         var originalContext = contextField.GetValue(null);
         var context = FormatterServices.GetUninitializedObject(app.GetType("KimNotes.MyApplicationContext"));
-        var syncType = app.GetType("KimNotes.utils.CloudSync");
-        var currentSync = syncType.GetProperty("Current", Flags);
-        var storeUser = app.GetType("KimNotes.utils.CloudStore").GetField("UserId", Flags);
-        var originalSync = currentSync.GetValue(null);
-        var originalUser = storeUser.GetValue(null);
-        var signedOutSync = (IDisposable)Activator.CreateInstance(syncType, Flags, null, new object[] { null, false }, null);
-        syncType.GetProperty("Session", Flags).SetValue(signedOutSync, null);
-        storeUser.SetValue(null, null);
-        var reception = (IDisposable)Activator.CreateInstance(app.GetType("KimNotes.FileTransferReception"),
-            Flags, null, new object[] { signedOutSync, null }, null);
-        context.GetType().GetField("fileReception", Flags).SetValue(context, reception);
-        context.GetType().GetField("cloud", Flags).SetValue(context, signedOutSync);
         contextField.SetValue(null, context);
         try
         {
@@ -75,11 +63,11 @@ internal static class NoteMenuRegression
                 form.TopMost = true;
                 form.Show(); Application.DoEvents();
                 var editor = Field<RichTextBox>(form, "richTextBox1");
-                editor.Text = "菜单关闭后，这段文字和标题栏应立即完整显示。\n待办、便签列表、桌面工具和设置都要验证。";
+                editor.Text = "菜单关闭后，这段文字和标题栏应立即完整显示。\n待办、便签列表和设置都要验证。";
                 Call(form, "SaveCurrentNoteSafe");
                 int round = 0;
                 foreach (var screen in Screen.AllScreens)
-                foreach (var name in new[] { "Todo", "List", "Tools", "Set" })
+                foreach (var name in new[] { "Todo", "List", "Set" })
                 {
                     form.Location = new Point(screen.WorkingArea.Left + 40, screen.WorkingArea.Top + 60);
                     form.Activate();
@@ -99,7 +87,7 @@ internal static class NoteMenuRegression
                             && icon.Top == (row.Height - icon.Height) / 2
                             && label.Left == icon.Right + Px(6) && label.Top == (row.Height - label.Height) / 2
                             && palette.Controls.Count == NoteTheme.All.Count
-                            && menu.Height == palette.Height + 4 * row.Height,
+                            && menu.Height == palette.Height + 3 * row.Height,
                         name + " menu entry aligns the compact icon with its label and preserves the palette");
                     if (round == 0)
                     {
@@ -110,9 +98,6 @@ internal static class NoteMenuRegression
                     var size = form.Size;
                     Control clicked = round % 2 == 0 ? (Control)icon ?? row : row;
                     typeof(Control).GetMethod("OnClick", Flags).Invoke(clicked, new object[] { EventArgs.Empty });
-                    if (name == "Tools")
-                        check(Field<Form>(context, "accountForm")?.Visible == true && Field<Form>(context, "desktopTools") == null,
-                            "desktop tools opens login without creating the tool window while signed out");
                     using (var immediate = Capture(form))
                     {
                         Application.DoEvents();
@@ -139,12 +124,8 @@ internal static class NoteMenuRegression
         }
         finally
         {
-            foreach (var name in new[] { "todoForm", "historyForm", "desktopTools", "configForm", "accountForm" })
+            foreach (var name in new[] { "todoForm", "historyForm", "configForm" })
                 Field<Form>(context, name)?.Close();
-            reception.Dispose();
-            signedOutSync.Dispose();
-            currentSync.SetValue(null, originalSync);
-            storeUser.SetValue(null, originalUser);
             contextField.SetValue(null, originalContext);
         }
     }

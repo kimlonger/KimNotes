@@ -5,23 +5,33 @@ using Newtonsoft.Json;
 
 namespace KimNotes.utils
 {
+    internal sealed class ServiceConfigurationException : InvalidOperationException
+    {
+        internal ServiceConfigurationException(string message) : base(message) { }
+    }
+
     internal static class ServiceCredentials
     {
-        private static readonly Lazy<Dictionary<string, string>> Embedded =
-            new Lazy<Dictionary<string, string>>(() =>
-            {
-                using (var resource = typeof(ServiceCredentials).Assembly.GetManifestResourceStream("KimNotes.baidu-credentials.json"))
-                {
-                    if (resource == null) return new Dictionary<string, string>();
-                    using (var reader = new StreamReader(resource))
-                        return JsonConvert.DeserializeObject<Dictionary<string, string>>(reader.ReadToEnd()) ?? new Dictionary<string, string>();
-                }
-            });
-
         public static string Get(string key)
         {
-            if (Embedded.Value.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value)) return value;
-            throw new InvalidOperationException("当前构建未包含 OCR / 翻译服务配置。");
+            var value = Environment.GetEnvironmentVariable("KIMNOTES_" + key);
+            if (!string.IsNullOrWhiteSpace(value)) return value.Trim();
+
+            string path = Path.Combine(Storage.Root, "baidu-credentials.local.json");
+            try
+            {
+                if (File.Exists(path))
+                {
+                    var config = JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(path));
+                    if (config != null && config.TryGetValue(key, out value) && !string.IsNullOrWhiteSpace(value))
+                        return value.Trim();
+                }
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is JsonException)
+            {
+                throw new ServiceConfigurationException("无法读取本机 OCR / 翻译配置，请检查 baidu-credentials.local.json。");
+            }
+            throw new ServiceConfigurationException("请先在本机配置 " + key + "，配置方法见项目说明。");
         }
     }
 }

@@ -7,7 +7,6 @@ namespace KimNotes.utils
 {
     internal class InitConfig
     {
-        internal const string FileTransferBackgroundReceiveKey = "fileTransferBackgroundReceive";
         internal const string LatestNoteHotkeyKey = "latestNoteKey";
         private const Keys DefaultLatestNoteKey = Keys.N;
         private static string appDataPath = Storage.Root;
@@ -41,7 +40,6 @@ namespace KimNotes.utils
         {
             { "checkBox1", "True" }, { "checkBox2", "False" }, { "checkBox3", "False" },
             { "showInTaskbar", "True" },
-            { FileTransferBackgroundReceiveKey, bool.FalseString },
             { "shortcutKey", "F1" }, { "notesPath", Path.Combine(appDataPath, "notes") },
             { "imagesPath", Path.Combine(appDataPath, "images") }, { "theme", "0" }, { "remindMode", "0" },
             { "recallKey", "F2" }, { "previousImageKey", "Left" }, { "nextImageKey", "Right" },
@@ -49,9 +47,6 @@ namespace KimNotes.utils
         };
 
         internal static bool ShowTaskbarIcons => !bool.TryParse(GetConfigValue("showInTaskbar"), out bool show) || show;
-        internal static bool FileTransferBackgroundReceive =>
-            bool.TryParse(GetConfigValue(FileTransferBackgroundReceiveKey), out bool enabled) && enabled;
-
         /// <summary>
         /// 加载配置文件内容到字典
         /// </summary>
