@@ -1,0 +1,435 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style x:Key="Settings.NoticeRow" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="Transparent" Padding="2">
+                        <Border x:Name="Surface" CornerRadius="7" Background="Transparent" BorderBrush="Transparent"
+                                BorderThickness="1" Padding="10,9">
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                        </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SettingsTheme.Hover}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource SettingsTheme.Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SettingsTheme.Selected}" />
+                            <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource SettingsTheme.Accent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Settings.NavFocus" TargetType="Control">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Control">
+                    <Border Margin="3" CornerRadius="6" BorderThickness="1" Opacity=".65"
+                            BorderBrush="{DynamicResource SettingsTheme.Accent}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Settings.Choice" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource SettingsTheme.Muted}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Settings.NavFocus}" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource CardTheme.Accent}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource CardTheme.Accent}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Settings.Nav" TargetType="RadioButton" BasedOn="{StaticResource Settings.Choice}">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="12,0,10,0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Background="Transparent">
+                        <Border x:Name="Fill" Background="Transparent" CornerRadius="6" />
+                        <Border x:Name="Flag" Width="2.5" Height="15" Margin="1,0,0,0" CornerRadius="1.25"
+                                HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Hidden"
+                                Background="{DynamicResource CardTheme.Accent}" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SettingsTheme.NavHover}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Fill" Property="Background" Value="Transparent" />
+                            <Setter TargetName="Flag" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Settings.SidebarAction" TargetType="Button">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="12,0,10,0" />
+        <Setter Property="Foreground" Value="{DynamicResource SettingsTheme.Muted}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Settings.NavFocus}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border x:Name="Fill" Background="Transparent" CornerRadius="6" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SettingsTheme.NavHover}" />
+                            <Setter Property="Foreground" Value="{DynamicResource CardTheme.Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SettingsTheme.Selected}" />
+                            <Setter Property="Foreground" Value="{DynamicResource CardTheme.Accent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Settings.FlatSelect" TargetType="Button">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="10,0,8,0" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource CardTheme.Ink}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Settings.NavFocus}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Fill" CornerRadius="6" Background="{TemplateBinding Background}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SettingsTheme.Hover}" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding ContextMenu.IsOpen, RelativeSource={RelativeSource Self}}" Value="True">
+                            <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SettingsTheme.Hover}" />
+                        </DataTrigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SettingsTheme.Selected}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.55" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The full tab accepts clicks. The line only spans its text and optional count. -->
+    <Style x:Key="Settings.Tab" TargetType="RadioButton" BasedOn="{StaticResource Settings.Choice}">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource CardTheme.Icon}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Background="Transparent">
+                        <Grid HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              Margin="{TemplateBinding Padding}" MinWidth="18">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border x:Name="Marker" Height="2" CornerRadius="1" Opacity="0.65" Visibility="Hidden"
+                                    VerticalAlignment="Bottom" Background="{DynamicResource CardTheme.Accent}" />
+                        </Grid>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Settings.CountBadge" TargetType="Border">
+        <Setter Property="MinWidth" Value="17" />
+        <Setter Property="Height" Value="17" />
+        <Setter Property="CornerRadius" Value="8.5" />
+        <Setter Property="Padding" Value="5,0" />
+        <Setter Property="Margin" Value="5,0,0,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Background" Value="{DynamicResource CardTheme.TodoRowSeparator}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource CardTheme.Icon}" />
+        <Setter Property="TextElement.FontSize" Value="11" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource CardTheme.Accent}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource CardTheme.PrimaryInk}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Settings.AccountNav" TargetType="RadioButton" BasedOn="{StaticResource Settings.Nav}">
+        <Setter Property="Width" Value="64" />
+        <Setter Property="Height" Value="64" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,1,0,11" />
+        <Setter Property="FocusVisualStyle">
+            <Setter.Value>
+                <Style TargetType="Control">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="Control">
+                                <Ellipse Margin="1" Stroke="{DynamicResource SettingsTheme.Accent}" Opacity=".65" />
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Fill" Background="Transparent" CornerRadius="32" BorderThickness="1.5" BorderBrush="Transparent">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SettingsTheme.NavHover}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Fill" Property="BorderBrush" Value="{DynamicResource CardTheme.Accent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Settings.FormatFocus" TargetType="Control">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource SettingsTheme.Accent}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Settings.CheckBox" TargetType="CheckBox">
+        <Setter Property="MinHeight" Value="42" />
+        <Setter Property="Padding" Value="14,4" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Settings.FormatFocus}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <DockPanel>
+                            <Border x:Name="Box" Width="16" Height="16" Margin="0,0,10,0"
+                                    VerticalAlignment="Center" CornerRadius="4" Background="Transparent">
+                                <Grid>
+                                    <Border x:Name="BoxEdge" CornerRadius="4" BorderThickness="1" Opacity=".68"
+                                            BorderBrush="{DynamicResource SettingsTheme.Muted}" />
+                                    <Path x:Name="Tick" Data="M 1.5,4.5 L 4.5,7.5 L 10.5,1.5" Width="12" Height="9"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden"
+                                          StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Stroke="White" />
+                                    <Border x:Name="Dash" Width="9" Height="2" CornerRadius="1"
+                                            Background="White" Visibility="Hidden" />
+                                </Grid>
+                            </Border>
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="BoxEdge" Property="Opacity" Value="1" />
+                            <Setter TargetName="BoxEdge" Property="BorderBrush" Value="{DynamicResource CardTheme.Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource SettingsTheme.CheckFill}" />
+                            <Setter TargetName="BoxEdge" Property="Visibility" Value="Hidden" />
+                            <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="{x:Null}">
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource SettingsTheme.CheckFill}" />
+                            <Setter TargetName="BoxEdge" Property="Visibility" Value="Hidden" />
+                            <Setter TargetName="Dash" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Cursor" Value="Arrow" />
+                            <Setter Property="Opacity" Value=".55" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Settings.FontSizeInput" TargetType="TextBox">
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource CardTheme.Ink}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Frame" CornerRadius="5" BorderThickness="1"
+                            BorderBrush="{DynamicResource SettingsTheme.Line}" Background="{DynamicResource SettingsTheme.Input}">
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Margin="3,0"
+                                      VerticalAlignment="Center" HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollBarVisibility="Disabled" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource SettingsTheme.Accent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Settings.Segment" TargetType="RadioButton" BasedOn="{StaticResource Settings.Tab}">
+        <Setter Property="MinWidth" Value="40" />
+        <Setter Property="Height" Value="31" />
+        <Setter Property="Padding" Value="6,0" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Settings.FormatFocus}" />
+    </Style>
+
+    <Style x:Key="Settings.FormatRadio" TargetType="RadioButton" BasedOn="{StaticResource Settings.Choice}">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Settings.FormatFocus}" />
+        <Setter Property="Foreground" Value="{DynamicResource CardTheme.Ink}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Face" Background="Transparent" CornerRadius="4" Padding="3,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Grid Width="16" Height="16" Margin="0,0,4,0" VerticalAlignment="Center"
+                                  UseLayoutRounding="False" SnapsToDevicePixels="False">
+                                <Path x:Name="Ring" Stroke="{DynamicResource SettingsTheme.Muted}" StrokeThickness="1.3">
+                                    <Path.Data><EllipseGeometry Center="8,8" RadiusX="6.5" RadiusY="6.5" /></Path.Data>
+                                </Path>
+                                <Path x:Name="Dot" Fill="{DynamicResource CardTheme.Accent}" Visibility="Hidden">
+                                    <Path.Data><EllipseGeometry Center="8,8" RadiusX="3.5" RadiusY="3.5" /></Path.Data>
+                                </Path>
+                            </Grid>
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{DynamicResource SettingsTheme.Hover}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource CardTheme.Accent}" />
+                            <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <ControlTemplate x:Key="Settings.KeyButtonContent" TargetType="Button">
+        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Right" VerticalAlignment="Center" />
+        </Border>
+    </ControlTemplate>
+
+    <Style x:Key="Settings.KeyFocus" TargetType="Control">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border Width="15" Height="2" CornerRadius="1" Margin="0,0,10,1" HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom" Background="{DynamicResource SettingsTheme.Accent}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Settings.SwatchFocus" TargetType="Control">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border Width="25" Height="25" CornerRadius="7" BorderThickness="1" Opacity=".8"
+                            BorderBrush="{DynamicResource SettingsTheme.Accent}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Settings.SwatchBase" TargetType="ButtonBase">
+        <Setter Property="Width" Value="26" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Settings.SwatchFocus}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ButtonBase">
+                    <Grid Background="Transparent" UseLayoutRounding="False" SnapsToDevicePixels="False">
+                        <Border x:Name="Halo" Width="24" Height="24" CornerRadius="7" Visibility="Hidden"
+                                Background="{DynamicResource SettingsTheme.Hover}" />
+                        <Border x:Name="Ring" Width="21" Height="21" CornerRadius="6" BorderThickness="1"
+                                BorderBrush="{TemplateBinding BorderBrush}" Opacity=".9" />
+                        <Border x:Name="Color" Width="16" Height="16" CornerRadius="4"
+                                Background="{TemplateBinding Background}" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Halo" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.36" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="Settings.Swatch" TargetType="RadioButton" BasedOn="{StaticResource Settings.SwatchBase}">
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource CardTheme.Accent}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Settings.Palette" TargetType="Button" BasedOn="{StaticResource Settings.SwatchBase}">
+        <Setter Property="BorderBrush" Value="{DynamicResource CardTheme.Accent}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Tag}" Value="{x:Null}">
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+</ResourceDictionary>

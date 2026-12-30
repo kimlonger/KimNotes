@@ -1,0 +1,212 @@
+<Window x:Class="KimNotes.Windows.Notes.NoteWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:presentation="clr-namespace:KimNotes.Windows.Presentation"
+        xmlns:notes="clr-namespace:KimNotes.Windows.Notes"
+        Title="小羊便签"
+        Icon="pack://application:,,,/KimNotes.WpfPreview;component/Sheep.ico"
+        Width="278" Height="330" MinWidth="194" MinHeight="100"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
+        AllowsTransparency="True" Background="Transparent"
+        TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="../Themes/NoteStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <presentation:WindowFrame x:Name="NoteFrame" CornerRadius="11" Background="{DynamicResource NoteBodyBrush}"
+                              BorderBrush="{DynamicResource NoteWindowEdgeBrush}">
+        <Grid x:Name="NoteLayout" ClipToBounds="True">
+            <Grid.RowDefinitions>
+                <RowDefinition x:Name="TitleRow" Height="31" />
+                <RowDefinition x:Name="SearchRow" Height="Auto" />
+                <RowDefinition x:Name="BodyRow" Height="*" />
+                <RowDefinition x:Name="ToolsRow" Height="31" />
+            </Grid.RowDefinitions>
+
+            <!-- WPF initializes a Popup at the origin of its placement target.
+                 Anchor it on the note's display when its left edge is on another. -->
+            <Border x:Name="FormatAnchor" Grid.RowSpan="4" Width="1" Height="1"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+            <Grid x:Name="TitleLayer" ClipToBounds="True">
+                <Border x:Name="TitleChrome" CornerRadius="10,10,0,0" Background="{DynamicResource NoteTitleBrush}"
+                        MouseLeftButtonDown="TitleBarMouseLeftButtonDown">
+                    <Grid Margin="10,0,5,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="18" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="26" />
+                            <ColumnDefinition Width="26" />
+                            <ColumnDefinition Width="26" />
+                            <ColumnDefinition Width="26" />
+                        </Grid.ColumnDefinitions>
+                        <presentation:TitleLogo x:Name="SheepLogo" Width="18" Height="18"
+                                                IsHitTestVisible="False" SnapsToDevicePixels="True"
+                                                WoolTint="{DynamicResource NoteLogoTintBrush}"
+                                                OutlineTint="{DynamicResource NoteLogoOutlineBrush}"
+                                                RenderOptions.BitmapScalingMode="HighQuality" />
+                        <TextBlock x:Name="SaveStatus" Grid.Column="1" Margin="5,0,0,0" VerticalAlignment="Center"
+                                   FontSize="12.5" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource NoteTitleTextBrush}" />
+                        <ToggleButton x:Name="PinButton" Grid.Column="2" Style="{StaticResource NotePinButton}"
+                                IsChecked="{Binding Topmost, RelativeSource={RelativeSource AncestorType={x:Type Window}}, Mode=OneWay}"
+                                Click="TogglePinClick"
+                                ToolTip="置顶便签" AutomationProperties.Name="置顶便签"
+                                AutomationProperties.AutomationId="WindowPinButton" />
+                        <Button x:Name="NewButton" Grid.Column="3" Style="{StaticResource NoteToolButton}"
+                                Content="{StaticResource NoteIcon.Add}" Click="NewNoteClick"
+                                ToolTip="新建便签" AutomationProperties.Name="新建便签" />
+                        <Button x:Name="MoreButton" Grid.Column="4" Style="{StaticResource NoteToolButton}" Click="MoreClick"
+                                ContentTemplate="{StaticResource NoteFilledGlyph}"
+                                Content="{StaticResource NoteIcon.More}" IsEnabled="False"
+                                ToolTip="便签菜单" AutomationProperties.Name="便签菜单" />
+                        <Button x:Name="CloseButton" Grid.Column="5" Style="{StaticResource NoteCloseButton}"
+                                Content="{StaticResource NoteIcon.Close}" Click="CloseClick"
+                                ToolTip="关闭便签" AutomationProperties.Name="关闭便签"
+                                AutomationProperties.AutomationId="WindowCloseButton" />
+                    </Grid>
+                </Border>
+                <Border x:Name="TitleRule" Height="1" VerticalAlignment="Bottom" IsHitTestVisible="False"
+                        Background="{DynamicResource NoteTitleRuleBrush}"
+                        Visibility="{Binding Visibility, ElementName=TitleChrome}" />
+            </Grid>
+
+            <Border x:Name="SearchHost" Grid.Row="1" Visibility="Collapsed" />
+
+            <AdornerDecorator x:Name="EditorHost" Grid.Row="2" ClipToBounds="True" PreviewMouseWheel="ScrollEditorWithWheel"
+                              AllowDrop="True" PreviewDragEnter="UpdateImageDragEffect"
+                              PreviewDragOver="UpdateImageDragEffect" PreviewDrop="DropImages">
+                <notes:NoteEditor x:Name="Editor" Padding="0" UndoLimit="40"
+                             BorderThickness="0" Background="Transparent" AllowDrop="True"
+                             Foreground="{DynamicResource NoteTextBrush}"
+                             HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden"
+                             PreviewMouseLeftButtonDown="EditorImageClick" PreviewMouseRightButtonDown="PrepareImageMenu"
+                             PreviewKeyDown="DeleteSelectedImage" IsDocumentEnabled="True"
+                             CommandManager.PreviewCanExecute="CanExecuteImageFilePaste"
+                             CommandManager.PreviewExecuted="ExecuteImageClipboardCommand"
+                             AcceptsTab="False" AutomationProperties.Name="便签正文"
+                             IsInactiveSelectionHighlightEnabled="{Binding IsActive, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <RichTextBox.Resources>
+                        <notes:NoteListLayout x:Key="NoteListLayout" />
+                        <Style TargetType="{x:Type Paragraph}">
+                            <Setter Property="Margin" Value="0" />
+                            <Setter Property="LineHeight" Value="{DynamicResource NoteLineHeight}" />
+                            <Setter Property="LineStackingStrategy" Value="MaxHeight" />
+                        </Style>
+                        <Style TargetType="{x:Type List}">
+                            <Style.Triggers>
+                                <Trigger Property="MarkerStyle" Value="Disc">
+                                    <Setter Property="Padding" Value="{DynamicResource NoteBulletIndent}" />
+                                    <Setter Property="Margin" Value="0" />
+                                    <Setter Property="MarkerOffset" Value="4" />
+                                </Trigger>
+                                <Trigger Property="MarkerStyle" Value="Decimal">
+                                    <Setter Property="Padding">
+                                        <Setter.Value>
+                                            <MultiBinding Converter="{StaticResource NoteListLayout}" Mode="OneWay">
+                                                <Binding Path="StartIndex" RelativeSource="{RelativeSource Self}" />
+                                                <Binding Path="FontSize" RelativeSource="{RelativeSource Self}" />
+                                            </MultiBinding>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Setter Property="Margin" Value="0" />
+                                    <Setter Property="MarkerOffset" Value="2" />
+                                </Trigger>
+                                <MultiTrigger>
+                                    <MultiTrigger.Conditions>
+                                        <Condition Property="MarkerStyle" Value="Disc" />
+                                        <Condition Property="notes:NoteListLayout.ScaleBullets" Value="True" />
+                                    </MultiTrigger.Conditions>
+                                    <Setter Property="FontSize" Value="{DynamicResource NoteBulletGlyphSize}" />
+                                </MultiTrigger>
+                                <MultiTrigger>
+                                    <MultiTrigger.Conditions>
+                                        <Condition Property="notes:NoteListLayout.RowMarkers" Value="True" />
+                                        <Condition Property="notes:NoteListLayout.ScaleBullets" Value="True" />
+                                    </MultiTrigger.Conditions>
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="MarkerOffset" Value="32" />
+                                </MultiTrigger>
+                            </Style.Triggers>
+                        </Style>
+                        <Style TargetType="{x:Type ListItem}">
+                            <Setter Property="FontSize">
+                                <Setter.Value>
+                                    <MultiBinding Converter="{StaticResource NoteListLayout}" Mode="OneWay">
+                                        <Binding Path="Parent" RelativeSource="{RelativeSource Self}" />
+                                        <Binding Path="Parent.FontSize" RelativeSource="{RelativeSource Self}" />
+                                        <Binding Path="Parent.Parent.FontSize" RelativeSource="{RelativeSource Self}" />
+                                        <Binding Path="(notes:NoteListLayout.ScaleBullets)" RelativeSource="{RelativeSource Self}" />
+                                        <Binding Path="Parent.MarkerStyle" RelativeSource="{RelativeSource Self}" />
+                                    </MultiBinding>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Path=Parent.(notes:NoteListLayout.RowMarkers), RelativeSource={RelativeSource Self}}" Value="True" />
+                                        <Condition Binding="{Binding Path=(notes:NoteListLayout.ScaleBullets), RelativeSource={RelativeSource Self}}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Padding" Value="{Binding Path=(notes:NoteListLayout.Marker).Padding, RelativeSource={RelativeSource Self}}" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </RichTextBox.Resources>
+                    <FlowDocument PagePadding="0">
+                        <Paragraph />
+                    </FlowDocument>
+                </notes:NoteEditor>
+            </AdornerDecorator>
+
+            <Border x:Name="ToolsChrome" Grid.Row="3" Padding="7,0" CornerRadius="0,0,10,10"
+                    Background="{DynamicResource NoteToolsBrush}" BorderThickness="0,1,0,0"
+                    BorderBrush="{DynamicResource NoteToolsRuleBrush}">
+                <Grid x:Name="ToolbarButtons" Width="203" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="7" />
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton x:Name="BoldButton" Grid.Column="0" Style="{StaticResource NoteToggleButton}"
+                                  Content="{StaticResource NoteIcon.Bold}" ContentTemplate="{StaticResource NoteFilledGlyph}"
+                                  Click="ToggleEmphasisClick" PreviewMouseRightButtonUp="ShowFormatChoices"
+                                  ToolTip="标注重点" AutomationProperties.Name="标注重点" AutomationProperties.HelpText="右键打开文本格式面板" />
+                    <ToggleButton x:Name="StrikeButton" Grid.Column="1" Style="{StaticResource NoteToggleButton}"
+                                  Content="{StaticResource NoteIcon.Strike}" Click="ToggleStrikeClick"
+                                  ToolTip="删除线" AutomationProperties.Name="删除线" />
+                    <ToggleButton x:Name="BulletButton" Grid.Column="2" Style="{StaticResource NoteToggleButton}"
+                                  Content="{StaticResource NoteIcon.Bullet}" Click="ToggleListClick"
+                                  PreviewMouseRightButtonUp="ShowFormatChoices"
+                                  ToolTip="项目符号" AutomationProperties.Name="项目符号" AutomationProperties.HelpText="右键打开文本格式面板" />
+                    <Border x:Name="ToolbarDivider" Grid.Column="3" Width="1" Height="12"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                            SnapsToDevicePixels="True" Background="{DynamicResource NoteIconBrush}" Opacity="0.30" />
+                    <Button x:Name="TodoButton" Grid.Column="4" Style="{StaticResource NoteToolButton}"
+                            Content="{StaticResource NoteIcon.Todo}" IsEnabled="False"
+                            Click="TodoClick" ToolTip="待办清单（选中文字可新增待办）" AutomationProperties.Name="待办清单" />
+                    <Button x:Name="TranslateButton" Grid.Column="5" Style="{StaticResource NoteToolButton}"
+                            Content="{StaticResource NoteIcon.Translate}" IsEnabled="False"
+                            Click="TranslateClick" ToolTipService.InitialShowDelay="160" ToolTip="翻译" AutomationProperties.Name="翻译" />
+                    <Button x:Name="CaptureButton" Grid.Column="6" Style="{StaticResource NoteToolButton}"
+                            Content="{StaticResource NoteIcon.Scissors}" IsEnabled="False"
+                            Click="CaptureClick" ToolTip="截屏" AutomationProperties.Name="截屏" />
+                    <Button x:Name="DesktopToolsButton" Grid.Column="7" Style="{StaticResource NoteToolButton}"
+                            Content="{StaticResource NoteIcon.Toolbox}" IsEnabled="False"
+                            Click="DesktopToolsClick" ToolTipOpening="DesktopToolsToolTipOpening"
+                            ToolTip="桌面工具" AutomationProperties.Name="桌面工具" />
+                </Grid>
+            </Border>
+            <Border x:Name="RollCurtainEdge" Grid.RowSpan="4" Height="14" VerticalAlignment="Bottom"
+                    CornerRadius="0,0,10,10" IsHitTestVisible="False" Visibility="Collapsed" />
+        </Grid>
+    </presentation:WindowFrame>
+</Window>

@@ -1,0 +1,37 @@
+name: Windows WPF checks
+
+on:
+  push:
+    branches: [master, wpf]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Restore NuGet packages
+        shell: pwsh
+        run: nuget restore packages.config -PackagesDirectory packages -Source https://api.nuget.org/v3/index.json -NonInteractive
+
+      - name: Build the WPF client
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $msbuild = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+          if (!$msbuild) { throw 'MSBuild was not found.' }
+          & $msbuild KimNotes.sln /m /t:Build /p:Configuration=Release /p:Deterministic=true /nologo
+
+      - name: Test WPF sync, recovery, startup and upgrades
+        shell: powershell
+        run: |
+          $suites = 'wpf-account-switch','wpf-autosave','wpf-history','wpf-session-recovery','wpf-startup-handoff','wpf-installed-update'
+          ./tests/run.ps1 -Executable desktop/KimNotes.Windows/bin/Release/KimNotes.WpfPreview.exe -Suite $suites
